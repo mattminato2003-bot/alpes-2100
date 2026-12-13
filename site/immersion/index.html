@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chamonix-Mont-Blanc · Immersion · Alpes 2100</title>
+<meta name="description" content="Immersion 3D photoréaliste à Chamonix-Mont-Blanc : la neige naturelle d'hiver de 1961 à 2100, illustrée sur le relief d'après les données départementales du Climate Data Store (C3S).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..700&display=swap" rel="stylesheet">
+<link href="../prototype/lib/cesium-1.148.1/Widgets/widgets.css" rel="stylesheet">
+<link href="css/immersion.css" rel="stylesheet">
+</head>
+<body>
+<div id="scene" aria-label="Vue 3D photoréaliste de la vallée de Chamonix"></div>
+<div id="grade" aria-hidden="true"></div>
+
+<!-- rideau de comparaison -->
+<div id="rideau" class="rideau" hidden role="slider" tabindex="0" aria-label="Rideau de comparaison" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50"><span></span></div>
+<div id="ridA" class="ridlab l" hidden></div><div id="ridB" class="ridlab r" hidden></div>
+
+<header class="marque">
+  <a class="retour" href="../v6/" title="Revenir à l'atlas Alpes 2100"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Atlas</a>
+  <div class="titre"><b>Chamonix-Mont-Blanc</b><span id="sousTitre">Immersion · la neige d’hiver, de 1961 à 2100</span></div>
+</header>
+
+<nav class="outils" aria-label="Outils">
+  <button id="bNeige" class="on" aria-pressed="true" title="Afficher la neige illustrée (N)"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg><span>Neige</span></button>
+  <button id="bLigne" aria-pressed="false" title="Tracer la limite de neige durable (L)"><svg viewBox="0 0 24 24"><path d="M2 17l5-6 4 3 5-8 6 9"/><path d="M2 12h20" stroke-dasharray="2 3"/></svg><span>Limite</span></button>
+  <button id="bComparer" aria-pressed="false" title="Comparer deux périodes en rideau (C)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span>Comparer</span></button>
+  <button id="bCinema" aria-pressed="false" title="Mode cinéma : lecture des périodes et survol lent (espace)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Cinéma</span></button>
+  <i></i>
+  <button id="bMethode" title="Comment cette image est construite"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Méthode</span></button>
+  <button id="bEcran" title="Plein écran (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Plein écran</span></button>
+</nav>
+
+<nav class="vues" id="vues" aria-label="Points de vue">
+  <h2>Points de vue</h2>
+  <ol id="listeVues"></ol>
+  <button id="bMarche" class="marche" aria-pressed="false" title="Marcher : flèches ou Z Q S D, glisser pour regarder, Maj pour courir"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.5-6.5L15 17v4M9 11l3-3.5 3 3 3 1M12.5 14.5l-1.5-5"/></svg>Marcher librement</button>
+  <p class="aide" id="aideNav">Glisser : déplacer · Clic droit ou molette : distance · Ctrl + glisser : incliner</p>
+</nav>
+
+<aside class="panneau" id="panneau" aria-live="polite">
+  <div class="p-tete">
+    <p class="surtitre" id="pFam">Simulations</p>
+    <h2 id="pTitre">1986-2005</h2>
+    <p class="p-sous" id="pSous"></p>
+  </div>
+  <div class="limite" id="pLimite"></div>
+  <div class="reperes" id="pReperes"></div>
+  <div class="profil"><p class="cap">Jours de neige au sol selon l’altitude</p><svg id="pProfil" viewBox="0 0 300 210" role="img" aria-label="Jours de neige au sol selon l'altitude"></svg><p class="cap2" id="pCap2"></p></div>
+  <p class="p-src" id="pSrc"></p>
+</aside>
+
+<div class="frise" id="frise">
+  <div class="f-ligne">
+    <div class="f-groupe" data-fam="u">
+      <p class="f-lab">Passé reconstitué <span>réanalyse UERRA</span></p>
+      <div class="f-boutons">
+        <button data-p="c1"><b>1961-1991</b><span>30 saisons</span></button>
+        <button data-p="c2"><b>1985-2015</b><span>30 saisons</span></button>
+        <button data-p="saison" class="f-saison"><b id="fSaisonLab">Saison</b><span>une par une</span></button>
+      </div>
+    </div>
+    <div class="f-coupure" title="Réanalyse et simulations : deux sources, deux références. Elles ne se relient pas."></div>
+    <div class="f-groupe" data-fam="m">
+      <p class="f-lab">Simulations <span class="scn" role="radiogroup" aria-label="Scénario"><button data-scn="RCP4.5" role="radio">RCP4.5 <i>modéré</i></button><button data-scn="RCP8.5" role="radio">RCP8.5 <i>fortes émissions</i></button></span></p>
+      <div class="f-boutons">
+        <button data-p="hist"><b>1986-2005</b><span>référence</span></button>
+        <button data-p="f2030"><b>2021-2040</b><span>horizon 2030</span></button>
+        <button data-p="f2050"><b>2041-2060</b><span>horizon 2050</span></button>
+        <button data-p="f2090"><b>2081-2100</b><span>fin du siècle</span></button>
+      </div>
+    </div>
+    <button class="f-lire" id="bLire" title="Lire les périodes l'une après l'autre" aria-label="Lire"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  </div>
+  <div class="f-saisons" id="fSaisons" hidden>
+    <input type="range" id="rSaison" min="0" max="53" step="1" aria-label="Saison">
+    <div class="f-graduation" id="fGrad"></div>
+  </div>
+  <div class="f-cmp" id="fCmp" hidden>
+    <span>Rideau : à gauche</span><select id="sA"></select><span>à droite</span><select id="sB"></select>
+  </div>
+</div>
+
+<p class="avert" id="avert"><b>Illustration, pas une prévision locale :</b> neige dessinée d’après les moyennes de la Haute-Savoie par tranche de 100 m d’altitude (C3S), sur une image d’été de Google.</p>
+
+<div class="survol" id="survol" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<div class="voile" id="voile">
+  <div class="v-centre">
+    <p class="v-sur">Alpes 2100 · Immersion</p>
+    <h1>Chamonix-Mont-Blanc</h1>
+    <p class="v-txt">La neige naturelle d’hiver, de 1961 à 2100, posée sur le relief photographié.</p>
+    <div class="v-barre"><i id="vBarre"></i></div>
+    <p class="v-etat" id="vEtat">Chargement des données climatiques…</p>
+  </div>
+</div>
+
+<dialog id="methode" class="methode">
+  <form method="dialog"><button class="fermer" aria-label="Fermer">×</button></form>
+  <h2>Comment cette image est construite</h2>
+  <div id="methodeTxt"></div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

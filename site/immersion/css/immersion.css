@@ -1,0 +1,175 @@
+/* Alpes 2100 · Immersion — direction artistique : photographie d'abord, interface en verre fumé, typographie Inter fine */
+:root{
+  --ink:#f3f5f8;--mute:#a9b3bf;--faint:#8d98a5;--line:rgba(255,255,255,.10);--line2:rgba(255,255,255,.2);
+  --glass:rgba(16,20,26,.68);--glass2:rgba(16,20,26,.80);--blur:blur(22px) saturate(1.5);
+  --froid:#9fd0ff;--chaud:#ffb877;--neige:#f4f6f9;--r:14px;
+  --ombre:0 0 0 .5px rgba(0,0,0,.4),0 12px 34px -8px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:var(--ink);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-feature-settings:"cv11","ss01","tnum";-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+#scene{position:fixed;inset:0}
+#scene .cesium-viewer-bottom{left:auto;right:12px;bottom:6px;opacity:.82;transition:opacity .3s}
+#scene .cesium-widget-credits{font-size:10px;color:#e8ecf1;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+#scene .cesium-credit-logoContainer img{max-height:15px}
+#grade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(5,8,12,.38) 100%)}
+.glass{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);border-radius:var(--r)}
+
+/* ---------- marque ---------- */
+.marque{position:fixed;left:20px;top:18px;display:flex;align-items:center;gap:14px;z-index:5;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.retour{display:flex;align-items:center;gap:4px;padding:7px 11px 7px 7px;border-radius:999px;color:var(--ink);text-decoration:none;font-size:13px;font-weight:500;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);text-shadow:none}
+.retour:hover{background:var(--glass2)}
+.titre b{display:block;font-size:19px;font-weight:620;letter-spacing:-.02em}
+.titre span{display:block;font-size:12.5px;color:#dfe5ec;opacity:.85;margin-top:1px}
+
+/* ---------- barre d'outils ---------- */
+.outils{position:fixed;top:18px;right:20px;display:flex;align-items:center;gap:2px;padding:4px;z-index:5;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);border-radius:999px}
+.outils i{width:1px;height:20px;background:var(--line2);margin:0 4px}
+.outils button{display:flex;align-items:center;gap:6px;border:0;background:none;padding:7px 12px 7px 10px;border-radius:999px;font-size:12.5px;font-weight:500;color:var(--mute);transition:background .2s,color .2s}
+.outils button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.outils button:hover{color:var(--ink);background:rgba(255,255,255,.07)}
+.outils button.on{color:#0d1116;background:var(--neige)}
+#bCinema.on svg path{d:path("M7 5h3.5v14H7zM13.5 5H17v14h-3.5z")}
+
+/* ---------- points de vue ---------- */
+.vues{position:fixed;left:20px;top:92px;width:232px;padding:14px 10px 10px;z-index:4;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);border-radius:var(--r);transition:opacity .5s,transform .5s}
+.vues h2,.panneau .surtitre,.f-lab{font-size:10.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0 0 8px 8px}
+.vues ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.vues li button{width:100%;text-align:left;border:0;background:none;padding:7px 8px;border-radius:9px;display:grid;grid-template-columns:22px 1fr;column-gap:6px;align-items:center}
+.vues li button .n{grid-row:span 2;font-size:11px;color:var(--faint);font-weight:500;text-align:center}
+.vues li button b{font-size:13.5px;font-weight:540}
+.vues li button span:not(.n){font-size:11.5px;color:var(--mute);grid-column:2;display:none}
+.vues li button.on span:not(.n){display:block}
+.vues li button:hover{background:rgba(255,255,255,.06)}
+.vues li button.on{background:rgba(255,255,255,.12)}
+.vues li button.on .n{color:var(--ink)}
+.marche{margin:8px 0 0;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line2);background:none;border-radius:9px;padding:8px;font-size:12.5px;font-weight:500;color:var(--mute)}
+.marche svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.marche:hover{color:var(--ink)}
+.marche.on{background:var(--neige);color:#0d1116;border-color:transparent}
+.aide{margin:8px 6px 0;font-size:11px;line-height:1.45;color:var(--faint)}
+
+/* ---------- panneau des chiffres ---------- */
+.panneau{position:fixed;right:20px;top:72px;width:318px;max-height:calc(100vh - 222px);overflow:auto;padding:16px 16px 12px;z-index:4;scrollbar-width:thin;
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);border-radius:var(--r);transition:opacity .5s,transform .5s}
+.panneau .surtitre{margin:0 0 4px}
+.panneau h2{margin:0;font-size:24px;font-weight:600;letter-spacing:-.03em}
+.p-sous{margin:3px 0 0;font-size:12.5px;color:var(--mute);line-height:1.4}
+.limite{margin:14px 0 6px;padding:12px 0 0;border-top:1px solid var(--line)}
+.limite .k{font-size:12px;color:var(--mute)}
+.limite .v{font-size:31px;font-weight:300;letter-spacing:-.035em;line-height:1.08;margin:2px 0}
+.limite .v small{font-size:15px;font-weight:400;color:var(--mute);margin-left:3px;letter-spacing:0}
+.limite .d{font-size:12px;color:var(--mute);line-height:1.45}
+.limite .d b{color:var(--ink);font-weight:550}
+.up{color:var(--chaud)!important}.dn{color:var(--froid)!important}
+.profil svg{width:100%;height:auto;display:block;margin:2px 0 2px}
+.profil .cap{font-size:11px;color:var(--mute);margin:10px 0 0}
+.profil .cap2{font-size:10px;color:var(--faint);margin:0}
+.profil text{font-size:9.5px;fill:var(--faint);font-family:Inter,sans-serif}
+.reperes{display:grid;gap:0;border-top:1px solid var(--line);margin:8px 0 6px}
+.rep{padding:9px 0;border-bottom:1px solid var(--line)}
+.rep .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rep .t b{font-size:13px;font-weight:560}
+.rep .t span{font-size:11px;color:var(--faint)}
+.rep .g{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:6px;margin-top:5px}
+.rep .g div{font-size:10.5px;color:var(--faint);line-height:1.3}
+.rep .g div b{display:block;font-size:15.5px;color:var(--ink);font-weight:500;letter-spacing:-.01em}
+.rep .g div i{font-style:normal;display:block;font-size:10.5px;color:var(--mute)}
+.p-src{font-size:10.5px;color:var(--faint);line-height:1.45;margin:10px 0 0}
+.p-src a{color:var(--mute)}
+
+/* ---------- frise ---------- */
+.frise{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:5;padding:12px 14px 12px;max-width:calc(100vw - 32px);
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre);border-radius:18px;transition:opacity .5s,transform .5s}
+.f-ligne{display:flex;align-items:flex-end;gap:14px}
+.f-groupe .f-lab{display:flex;align-items:center;gap:8px;margin:0 0 7px 4px;white-space:nowrap}
+.f-lab>span:not(.scn){text-transform:none;letter-spacing:0;font-weight:450;color:var(--faint)}
+.f-boutons{display:flex;gap:3px}
+.f-boutons button{border:0;background:rgba(255,255,255,.04);border-radius:10px;padding:8px 12px 7px;min-width:92px;text-align:left;transition:background .25s}
+.f-boutons button b{display:block;white-space:nowrap;font-size:14px;font-weight:560;letter-spacing:-.01em}
+.f-boutons button span{display:block;white-space:nowrap;font-size:10.5px;color:var(--mute);margin-top:1px}
+.f-boutons button:hover{background:rgba(255,255,255,.1)}
+.f-boutons button.on{background:var(--neige);color:#0d1116}
+.f-boutons button.on span{color:#47515c}
+.f-coupure{width:1px;align-self:stretch;margin:4px 2px;background:repeating-linear-gradient(to bottom,var(--line2) 0 3px,transparent 3px 7px)}
+.scn{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:rgba(255,255,255,.05);text-transform:none;letter-spacing:0}
+.scn button{border:0;background:none;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;color:var(--mute)}
+.scn button i{font-style:normal;font-weight:400;opacity:.8}
+.scn button.on{background:rgba(255,255,255,.16);color:var(--ink)}
+.f-lire{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:none;display:grid;place-items:center;margin-bottom:2px}
+.f-lire svg{width:16px;height:16px;fill:currentColor;margin-left:2px}
+.f-lire.on svg{margin-left:0}
+.f-lire.on svg path{d:path("M7 5h3.5v14H7zM13.5 5H17v14h-3.5z")}
+.f-lire:hover{background:rgba(255,255,255,.08)}
+.f-saisons{margin:10px 4px 0}
+.f-saisons input{width:100%;accent-color:var(--neige)}
+.f-graduation{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:1px}
+.f-cmp{display:flex;align-items:center;gap:8px;margin:10px 4px 0;font-size:12px;color:var(--mute)}
+.f-cmp select{background:rgba(255,255,255,.07);border:1px solid var(--line2);border-radius:8px;padding:4px 6px;font-size:12px}
+.f-cmp select option,.f-cmp select optgroup{background:#1b222b}
+[data-fam].off{opacity:.55}
+
+/* ---------- avertissement et crédits ---------- */
+.avert{position:fixed;left:50%;transform:translateX(-50%);bottom:28px;padding:3px 12px;border-radius:999px;background:rgba(10,14,20,.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);width:max-content;max-width:calc(100vw - 40px);text-align:center;margin:0;font-size:11px;line-height:1.4;color:#e6eaef;text-shadow:0 1px 3px rgba(0,0,0,.8);z-index:3}
+.avert b{font-weight:600}
+
+/* ---------- rideau ---------- */
+.rideau{position:fixed;top:0;bottom:0;width:30px;margin-left:-15px;cursor:ew-resize;z-index:3;touch-action:none}
+.rideau span{position:absolute;left:14px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.85);box-shadow:0 0 0 .5px rgba(0,0,0,.3)}
+.rideau span::after{content:"";position:absolute;top:50%;left:-13px;width:28px;height:28px;margin-top:-14px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 10px rgba(0,0,0,.4);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23222' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E");background-size:16px;background-repeat:no-repeat;background-position:center}
+.ridlab{position:fixed;top:78px;z-index:3;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:550;background:var(--glass2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);pointer-events:none;white-space:nowrap}
+.ridlab.l{transform:translateX(calc(-100% - 12px))}.ridlab.r{transform:translateX(12px)}
+
+/* ---------- survol du relief ---------- */
+.survol{position:fixed;z-index:6;pointer-events:none;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.4;max-width:260px;
+  background:var(--glass2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre)}
+.survol b{font-size:13px;font-weight:600}.survol span{color:var(--mute)}
+.toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:7;padding:8px 14px;border-radius:999px;font-size:12.5px;background:var(--glass2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre)}
+
+/* ---------- étiquettes des sommets ---------- */
+.etiq{position:fixed;left:0;top:0;z-index:2;pointer-events:none;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;
+  color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 12px rgba(0,0,0,.35);transition:opacity .35s}
+.etiq b{display:block;font-size:12.5px;font-weight:560;letter-spacing:-.005em}
+.etiq span{display:block;font-size:10.5px;opacity:.82}
+.etiq::after{content:"";display:block;margin:3px auto 0;width:1px;height:16px;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,0))}
+.etiq.lieu b{font-weight:450;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.etiq.lieu::after{height:9px}
+
+/* ---------- écran de chargement ---------- */
+.voile{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#1a2430 0%,#0b0f14 70%);transition:opacity 1.6s ease}
+.voile.fin{opacity:0;pointer-events:none}
+.v-centre{text-align:center;max-width:520px;padding:0 24px}
+.v-sur{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);margin:0}
+.voile h1{font-size:44px;font-weight:300;letter-spacing:-.04em;margin:10px 0 8px}
+.v-txt{color:var(--mute);font-size:14.5px;margin:0 0 30px;line-height:1.5}
+.v-barre{height:1px;background:var(--line2);overflow:hidden}
+.v-barre i{display:block;height:100%;width:0;background:var(--ink);transition:width .6s ease}
+.v-etat{font-size:12px;color:var(--faint);margin:12px 0 0;min-height:18px;line-height:1.5}
+.v-etat.err{color:#ffc9a6}
+
+/* ---------- méthode ---------- */
+.methode{max-width:680px;width:calc(100vw - 40px);max-height:84vh;border:0;border-radius:18px;padding:26px 30px 24px;color:var(--ink);
+  background:rgba(20,25,32,.9);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--ombre)}
+.methode::backdrop{background:rgba(5,8,12,.45)}
+.methode h2{margin:0 0 12px;font-size:21px;font-weight:600;letter-spacing:-.02em}
+.methode h3{font-size:13px;margin:18px 0 4px;font-weight:600}
+.methode p,.methode li{font-size:13px;line-height:1.6;color:#d4dbe3}
+.methode ul{padding-left:18px;margin:4px 0}
+.methode .fermer{position:absolute;right:14px;top:10px;border:0;background:none;font-size:26px;color:var(--mute);line-height:1}
+
+/* ---------- mode cinéma : l'interface s'efface ---------- */
+body.cinema .vues,body.cinema .panneau{opacity:0;pointer-events:none;transform:translateY(6px)}
+body.cinema .frise{opacity:.92}
+body.cinema #grade{background:radial-gradient(ellipse at 50% 42%,transparent 50%,rgba(5,8,12,.5) 100%)}
+body.cinema .titre{opacity:1}
+body.marche #scene{cursor:grab}
+
+@media (max-width:1180px){.vues{width:200px}.panneau{width:280px}.f-boutons button{min-width:78px;padding:7px 9px}}
+@media (max-width:900px){.vues{display:none}.panneau{top:auto;bottom:200px;max-height:40vh}.avert{bottom:auto;top:66px;white-space:normal}}

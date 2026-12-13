@@ -1,0 +1,36 @@
+# Immersion — Chamonix-Mont-Blanc
+
+Adresse une fois fusionné dans `main` : https://mattminato2003-bot.github.io/alpes-2100/immersion/
+En local : `python3 -m http.server -d site 8000`, puis http://localhost:8000/immersion/ (le jeton Cesium ion n'accepte que ce port et github.io).
+
+Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'est modifiée. Il relit `site/data/climat.json`,
+`site/data/indicateurs.json` et la copie locale de CesiumJS 1.148.1 du prototype (`site/prototype/lib/`).
+
+## Ce que l'on voit
+
+- Relief et images : Google Photorealistic 3D Tiles (asset Cesium ion 2275207), jeton ion public de l'équipe, restreint aux
+  adresses github.io et localhost:8000, offre gratuite de Cesium ion, sans carte bancaire.
+- Neige : nuanceur personnalisé (`js/neige.js`) appliqué au maillage Google. Pour chaque fragment : altitude = hauteur
+  ellipsoïdale − 50,5 m de géoïde (mesuré sur le maillage aux lacs d'Annecy, 446,9 m, et Léman, 372 m) ; jours de neige au sol
+  de la tranche de 100 m de la Haute-Savoie (raccord linéaire d'un centre de tranche à l'autre, valeur de 3 100 m reprise
+  au-dessus, aucune extrapolation) ; probabilité de neige 0,5 au seuil choisi (100 jours par défaut) ; tirage par un bruit
+  multi-échelle (taches, pas de voile translucide) ; moins de neige sur les parois quasi verticales et en forêt (choix de rendu).
+- Limite de neige durable : indicateur E de l'atlas (valeurs de `indicateurs.json` pour les simulations ; même algorithme en
+  JavaScript pour la réanalyse, contrôlé sur les 210 cas des simulations : écart maximal 0,5 m dû aux arrondis).
+- Frise : passé reconstitué (moyennes 1961-1991 et 1985-2015, saisons une par une 1961-1962 à 2014-2015), simulations
+  (1986-2005, 2021-2040, 2041-2060, 2081-2100, RCP4.5 ou RCP8.5). Les deux familles ne sont pas reliées.
+- Panneau : limite et écart à la référence de la famille, profil des jours selon l'altitude (Q10-Q90 pour les simulations),
+  jours, température hivernale et neige tombée (mm d'eau) au village (1 035 m), vers 2 000 m et à la tranche de 3 100 m.
+- Points de vue : survol, Chamonix (au-dessus de la vallée), Brévent, Flégère, Montenvers, Argentière, Aiguille du Midi, tour
+  du massif ; marche libre (Z Q S D, Maj) ; rideau de comparaison entre deux périodes ; mode cinéma (orbite + lecture des
+  périodes) ; adresse partageable (`#vue=brevent&p=f2090&scn=RCP8.5&seuil=100`).
+
+## Limites connues
+
+- Les images Google sont prises hors de l'hiver : glaciers et névés de l'image restent visibles quelle que soit la période.
+- De près (au sol, en forêt, en ville), le maillage Google « fond » les arbres et les bâtiments ; les vues au sol sont donc
+  placées sur des belvédères dégagés, et les vues de village quelques centaines de mètres au-dessus du sol.
+- Moyenne départementale par tranche : pas d'effet d'exposition, de vent ni de neige de culture. Le profil de la Haute-Savoie
+  est irrégulier en fin de siècle (RCP8.5) : des bandes de neige partielle apparaissent sous la limite, elles viennent des données.
+- Vérifié dans Chromium avec rendu WebGL logiciel (SwiftShader, ≈ 1 image/s) en 1366×768 et 1920×1080 : la fluidité réelle
+  dépend de la carte graphique.
