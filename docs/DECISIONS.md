@@ -2,6 +2,12 @@
 
 | Date | Décision | Raison |
 | --- | --- | --- |
+| 2026-12-13 | v4 livrée directement avec MapLibre 6 (plus de comparatif) | Choix de l'utilisateur après test : MapLibre le plus fluide chez lui ; carte blanche technique et artistique |
+| 2026-12-13 | Relief affiché Mapterhorn (zoom ≤ 14), relief de calcul GLO-30 inchangé | Netteté du relief sans changer la donnée climatique, qui reste départementale par tranche de 100 m |
+| 2026-12-13 | Mosaïque Sentinel-2 propre à la v4 sur l'arc alpin entier, lue dans les aperçus des COG | Continuité sans bord ; 3 min de calcul au lieu de télécharger les images à 10 m |
+| 2026-12-13 | Pas d'orthophoto en Italie | Pas de flux national ouvert compatible connu ; raccord de netteté à la frontière assumé et documenté |
+| 2026-12-13 | Opacité du drapé fonction du signal | Le relief reste lisible là où la valeur est faible ; la couleur reste celle de la légende |
+| 2026-12-13 | v4 dans `site/v4/`, v3 intacte à la racine | Pas de régression en ligne tant que l'utilisateur n'a pas validé la v4 |
 | 2026-12-13 | Prototype dans `site/prototype/`, v3 chargée telle quelle dans un cadre | Comparer sans toucher à la v3 en production |
 | 2026-12-13 | MapLibre 6 et Cesium reçoivent exactement les mêmes sources (Mapterhorn, IGN, SWISSIMAGE, Sentinel-2) | Comparer les moteurs, pas les données |
 | 2026-12-13 | Relief en flux Mapterhorn plutôt que l'élévation IGN du WMTS | Mapterhorn sert du Terrarium lisible par les deux moteurs, d'après IGN RGE ALTI 1 m et LiDAR HD en France ; l'IGN ne sert l'élévation qu'en BIL 32 bits |

@@ -1,0 +1,1 @@
+{"minzoom": 5, "maxzoom": 10, "bounds": [1.5, 41.5, 13.5, 48.5], "tileSize": 512, "source": "Copernicus Sentinel-2 L2A (ESA), image TCI, été 2022-2025, aperçus des COG sentinel-cogs (AWS Open Data), mosaïque Alpes 2100", "scenes": 424}

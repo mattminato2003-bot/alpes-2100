@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 2026-12-13 — v4 : explorateur 3D abouti (lots 2 et 3 réunis)
+- Demande de l'utilisateur après le prototype : plus de comparatif, une version aboutie avec direction artistique, carte blanche technique et artistique sans dépense, MapLibre privilégié, 7 espaces et toutes les fonctions conservés.
+- Nouveau site `site/v4/` (la v3 à la racine n'est pas modifiée) : MapLibre GL JS 6.22.0 chargé en module (`js/boot.mjs`), scripts de la v3 repris et adaptés.
+- Relief affiché : Mapterhorn en ligne jusqu'au zoom 14 (IGN RGE ALTI / LiDAR HD, swissALTI3D, TINITALY, Copernicus DEM), un seul relief continu sans bord. Le drapé climatique reste calculé sur le GLO-30 de la v3.
+- Image : nouvelle mosaïque Sentinel-2 L2A d'été sur tout l'arc alpin (scripts 08, 10, 11 : 424 scènes, z5-z10, 1 438 tuiles, 54 Mo) et un niveau z11 sur les Alpes hors France et Suisse (1 440 tuiles, 55 Mo) ; orthophotos IGN 20 cm et SWISSIMAGE en fondu à partir du zoom 10, découpées sur le contour du pays (script 09).
+- Lumière et atmosphère : ciel de jour, brume de distance, ombrage multidirectionnel qui s'efface quand l'orthophoto prend le relais.
+- Drapé : opacité proportionnelle au signal (valeur forte ou écart marqué = plus couvrant), rampes à luminosité croissante (terre nue → blanc glacier), isoligne bordée d'un liseré sombre, plus de voile hors zone d'étude.
+- Interface : verre fumé, Inter, commandes segmentées, étiquettes allégées (accueil épuré, étiquettes lointaines masquées en vue rasante), vols de caméra en arc.
+- Corrections : `isStyleLoaded()` de MapLibre 6 est faux tant qu'une source charge (le drapé ne s'affichait pas) ; expression d'épaisseur des départements refusée par MapLibre 6 ; navigation précédent/suivant entre espaces (pushState).
+- Vérifié dans Chromium (rendu WebGL logiciel) en 1920×1080 et 1366×768, test automatique de non-régression sans erreur. Captures : `docs/captures_v4/`.
+
 ## 2026-12-13 — Publication en deux tâches
 - Le déploiement n° 3 a échoué : la publication a cherché le paquet du site 0,3 s après son envoi et ne l’a pas trouvé. Relancé par workflow_dispatch (n° 4, réussi). Le workflow sépare désormais envoi (build) et publication (deploy), comme le modèle de GitHub.
 
