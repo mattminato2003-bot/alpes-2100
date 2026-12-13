@@ -45,7 +45,7 @@
     if (viewB) return viewB;
     const el = document.createElement('div'); el.id = 'mapB'; el.className = 'map mapb'; el.setAttribute('aria-hidden', 'true');
     $('map').after(el);
-    viewB = new M.View(el, { passive: true });
+    viewB = new M.View(el, { passive: true }); window.VIEWB = viewB;
     marksB = U.buildMarkers(viewB, true);
     const sync = () => { if (!viewB || el.hidden) return; viewB.map.jumpTo({ center: mp.getCenter(), zoom: mp.getZoom(), bearing: mp.getBearing(), pitch: mp.getPitch() }); U.placeMarkers(viewB, marksB); };
     mp.on('move', sync); viewB.map.once('load', () => { sync(); viewB.setExag(M.EXAG); if (view.mode === '2d') viewB.setMode('2d'); });
@@ -66,7 +66,7 @@
     if (pend.ov) { view.overlay(S); if (viewB && !$('mapB').hidden) viewB.overlay(S); }
     if (pend.tex) {
       if (S.mode === 'comparer' && S.cmp.vue === 'diff') { M.compose({ ...S, var: S.cmp.A.var, diff: [{ ...S.cmp.A }, { ...S.cmp.B }] }, view); showB(false); }
-      else if (S.mode === 'comparer') { M.compose({ ...S, ...S.cmp.A }, view); showB(true); M.compose({ ...S, ...S.cmp.B }, viewB); }
+      else if (S.mode === 'comparer') { const a = { ...S, ...S.cmp.A }; M.compose({ ...a, side: 'A' }, view); showB(true); M.compose({ ...S, ...S.cmp.B, side: 'B', cmpA: a }, viewB); }
       else { M.compose(S, view); showB(false); }
     }
     pend = {};
@@ -100,7 +100,7 @@
     shareSoon();
     if ('cut' in p) railUI();
     const texKeys = ['var', 'rep', 'scn', 'stat', 'seuil', 'ti', 'layers', 'cmp', 'mode', 'lisse'];
-    const ovKeys = ['dep', 'layers', 'cut', 'mode'];
+    const ovKeys = ['dep', 'layers', 'cut', 'mode', 'op'];
     const needTex = texKeys.some(k => k in p), needOv = ovKeys.some(k => k in p);
     if ('op' in p) { view.climOpacity(S.layers.data, S.op); if (viewB) viewB.climOpacity(S.layers.data, S.op); }
     if (needTex || needOv) schedule({ tex: needTex, ov: needOv });
@@ -325,14 +325,19 @@
     const u = (x, V) => x.rep === 'pct' ? '%' : V.u, what = x => x.rep === 'abs' ? 'valeur' : 'écart';
     let stat = `Moyenne de ce qui est affiché, sur la surface des six départements : <b>${A.nf(ma, Va.d)} ${u(a, Va)}</b> à gauche (${what(a)}), <b>${A.nf(mb, Vb.d)} ${u(b, Vb)}</b> à droite (${what(b)})`;
     stat += a.var === b.var && a.rep === b.rep ? `, soit <b>${A.sg(mb - ma, Va.d)} ${u(a, Va)}</b>.` : '.';
-    if (a.var === 'jours' && b.var === 'jours') { const sa = A.surfSeuil(a), sb = A.surfSeuil(b); stat += ` Surface où la neige tient au moins ${S.seuil} jours : ${A.nf(sa.km2)} km² → ${A.nf(sb.km2)} km²${sa.km2 > 0 ? ` (${A.sg((sb.km2 - sa.km2) / sa.km2 * 100)} %)` : ''}.`; }
+    // v6.1 : résultat concret mis en avant, toujours accompagné de la période, du scénario, du seuil et de la méthode
+    let ksurf = '';
+    if (a.var === 'jours' && b.var === 'jours') { const sa = A.surfSeuil(a), sb = A.surfSeuil(b), sl = x => `${A.tLabel(x.ti, false)}${A.isFut(x.ti) ? ', ' + A.SCN[x.scn] : A.isU(x.ti) ? ', réanalyse' : ', simulations'}${A.isModel(x.ti) && x.stat !== 'moy' ? ', ' + A.STAT[x.stat] : ''}`;
+      ksurf = `<div class="ksurf"><div class="kn">${A.nf(sa.km2)} km² → ${A.nf(sb.km2)} km²${sa.km2 > 0 ? `<em>${A.sg((sb.km2 - sa.km2) / sa.km2 * 100)} %</em>` : ''}</div>
+        <p>Surface des six départements où la neige tient au moins <b>${S.seuil} jours</b> par an (au moins 30 cm au sol) : ${A.esc(sl(a))} à gauche, ${A.esc(sl(b))} à droite.</p>
+        <p>Méthode : chaque pixel du MNT Copernicus (90 m) reçoit la valeur de sa tranche de 100 m dans son département ; on additionne les pixels qui atteignent le seuil. Ordre de grandeur, pas une cartographie locale.</p></div>`; }
     if (fam(a.ti) !== fam(b.ti)) stat += ' <span class="w">Attention : réanalyse d\'un côté, simulations de l\'autre ; les valeurs absolues ne se raccordent pas exactement.</span>';
     const pr = c.preset >= 0 ? PRESETS[c.preset] : null;
     $('cmpCtl').innerHTML = `<button class="ic cx" data-cx aria-label="Fermer la comparaison" title="Fermer la comparaison">×</button>
       <div class="presets" role="group" aria-label="Comparaisons prêtes">${PRESETS.map((p, k) => `<button data-p="${k}" aria-pressed="${c.preset === k}">${A.esc(p.t)}</button>`).join('')}</div>
       <p class="cdesc">${pr ? A.esc(pr.d) : 'Comparaison personnalisée.'}</p>
       <div class="cvue"><div class="seg mini" id="cVue" role="group" aria-label="Mode de comparaison"><button data-v="rideau" aria-pressed="${c.vue !== 'diff'}">Rideau (deux cartes)</button><button data-v="diff" aria-pressed="${c.vue === 'diff'}" ${why ? `disabled title="${A.esc(why)}"` : ''}>Carte de différence</button></div>${why && c.vue !== 'diff' ? `<span class="m">${A.esc(why)}</span>` : ''}</div>
-      <div class="stat">${stat}</div>
+      ${ksurf}<div class="stat">${stat}</div>
       <details class="cadv" ${cmpUI.open ? 'open' : ''}><summary>Réglages avancés</summary><div class="cgrid">${sideUI('A')}${sideUI('B')}</div></details>`;
     $('cmpCtl').querySelector('.cadv').ontoggle = e => { cmpUI.open = e.target.open; };
     $('cmpLabA').textContent = c.vue === 'diff' ? `Différence : ${sideLab(c.B)} moins ${sideLab(c.A)}` : sideLab(c.A);

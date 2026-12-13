@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..750&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="../v4/lib/maplibre-gl.css" rel="stylesheet">
-<link href="css/atlas.css" rel="stylesheet">
+<link href="css/atlas.css?v=6.1" rel="stylesheet">
 </head>
 <body>
 <div id="app">
@@ -73,7 +73,7 @@
         <label><input type="checkbox" data-l="img" checked> Image satellite Sentinel-2</label>
         <label><input type="checkbox" data-l="data" checked> Données climatiques drapées</label>
         <label><input type="checkbox" data-l="seuil" checked> Ligne de seuil (bleue : référence)</label>
-        <label><input type="checkbox" data-l="perte" checked> Hachures : seuil perdu depuis la référence</label>
+        <label><input type="checkbox" data-l="perte" checked> Hachures : surfaces qui perdent le seuil</label>
         <label><input type="checkbox" data-l="attenue" checked> Atténuer l'image satellite sous les données</label>
         <label><input type="checkbox" data-l="relief" checked> Ombrage du relief</label>
         <label><input type="checkbox" data-l="deps" checked> Limites départementales</label>
@@ -150,6 +150,6 @@
   <div id="fiche" class="fiche" hidden></div>
   <div id="boot" class="boot"><div><b>Alpes 2100</b><span id="bootMsg">Chargement des données climatiques…</span><i id="bootBar"></i></div></div>
 </div>
-<script type="module" src="js/boot.mjs"></script>
+<script type="module" src="js/boot.mjs?v=6.1"></script>
 </body>
 </html>
