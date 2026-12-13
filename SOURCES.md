@@ -34,3 +34,10 @@ Ces données n'étaient pas accessibles depuis l'environnement de calcul. Elles 
 - Natural Earth 1:10m Admin 0 Countries (contour de la Suisse), domaine public.
 - MapLibre GL JS 6.22.0 (BSD-3-Clause), CesiumJS 1.148.1 (Apache 2.0), copies locales dans `site/prototype/lib/`.
 - Google Photorealistic 3D Tiles : uniquement avec la clé de l'utilisateur, conditions de Google Maps Platform ; attributions affichées par Cesium.
+
+## Ajouts de la v4 (`site/v4/`)
+- Mêmes sources que le lot 1 pour le relief affiché (Mapterhorn, en ligne, zoom ≤ 14), les orthophotos (IGN BD ORTHO, swisstopo SWISSIMAGE, en ligne) et les contours (ADMIN EXPRESS régions, Natural Earth).
+- Nouvelle mosaïque Copernicus Sentinel-2 L2A (ESA) d'été 2022-2025 sur l'arc alpin, 1,5-13,5° E × 41,5-48,5° N : aperçus internes des COG sentinel-cogs (AWS Open Data, Element 84), TCI et SCL, 424 scènes. Scripts `08_arc_scenes.py` (recherche STAC earth-search), `10_arc_mosaique.py` (assemblage), `11_arc_tuiles.py` (tuiles WebP). Contient des données Copernicus Sentinel modifiées (2022-2025).
+- Contour de la France pour la découpe des orthophotos : `09_v4_france.py` (ADMIN EXPRESS COG, régions métropolitaines, restreint à 4,3-8,3° E × 42,8-47,9° N).
+- Police Inter (SIL Open Font License), servie par Google Fonts.
+- Le drapé climatique utilise toujours et seulement le jeu C3S sis-tourism-snow-indicators et le MNT GLO-30 de la v3.
