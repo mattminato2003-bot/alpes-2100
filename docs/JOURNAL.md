@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-13 — Publication en deux tâches
+- Le déploiement n° 3 a échoué : la publication a cherché le paquet du site 0,3 s après son envoi et ne l’a pas trouvé. Relancé par workflow_dispatch (n° 4, réussi). Le workflow sépare désormais envoi (build) et publication (deploy), comme le modèle de GitHub.
+
 ## 2026-12-13 — Lot 1 (prototype comparatif)
 - Ajout de `site/prototype/` : comparateur à 1, 2 ou 4 vues (v3 en ligne, MapLibre 6.22.0 + IGN / swisstopo / Mapterhorn, CesiumJS 1.148.1 avec les mêmes sources, Google 3D Tiles sur clé), 3 territoires × 3 échelles × 3 angles, synchro, mesures exportables en CSV.
 - Bibliothèques copiées en local : MapLibre GL JS 6.22.0 (BSD-3), CesiumJS 1.148.1 (Apache 2.0).
