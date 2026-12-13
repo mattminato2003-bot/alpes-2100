@@ -26,3 +26,11 @@ Ces données n'étaient pas accessibles depuis l'environnement de calcul. Elles 
 - Copernicus DEM GLO-30 : https://copernicus-dem-30m.s3.amazonaws.com/ (© DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, fourni dans le cadre du programme Copernicus).
 - Copernicus Sentinel-2 L2A (ESA), COG du registre AWS Open Data (bucket sentinel-cogs, Element 84), scènes de juillet à septembre 2022-2025, produit TCI et carte SCL. Contient des données Copernicus Sentinel modifiées (2022-2025).
 - MapLibre GL JS 5.24.1, licence BSD-3-Clause (app/lib/maplibre-LICENSE.txt).
+
+## Ajouts du lot 1 (prototype comparatif, `site/prototype/`)
+- Mapterhorn, tuiles de relief Terrarium (https://tiles.mapterhorn.com) ; sources listées dans https://github.com/mapterhorn/mapterhorn/tree/main/source-catalog : IGN RGE ALTI 1 m et MNT LiDAR HD 0,5 m (Licence Ouverte 2.0), swisstopo swissALTI3D 0,5 m (Open Government Data), INGV TINITALY 10 m (CC BY 4.0), Copernicus DEM.
+- IGN, Géoplateforme, WMTS ORTHOIMAGERY.ORTHOPHOTOS (BD ORTHO) et WFS ADMINEXPRESS-COG.LATEST (https://data.geopf.fr), Licence Ouverte Etalab 2.0.
+- swisstopo, WMTS SWISSIMAGE (https://wmts.geo.admin.ch), © swisstopo, conditions d'utilisation des géodonnées fédérales.
+- Natural Earth 1:10m Admin 0 Countries (contour de la Suisse), domaine public.
+- MapLibre GL JS 6.22.0 (BSD-3-Clause), CesiumJS 1.148.1 (Apache 2.0), copies locales dans `site/prototype/lib/`.
+- Google Photorealistic 3D Tiles : uniquement avec la clé de l'utilisateur, conditions de Google Maps Platform ; attributions affichées par Cesium.
