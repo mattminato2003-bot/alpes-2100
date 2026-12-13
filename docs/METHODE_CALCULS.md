@@ -6,7 +6,7 @@ Tous les calculs sont faits par `scripts/02_climat.py` (données climatiques) et
 
 - Classeur `neige_alpes_jeu_derive.xlsx`, feuilles « Passé annuel » (UERRA, saisons 1961-2014, une valeur par département, tranche et saison) et « Futur » (moyenne d'ensemble, Q10, Q90 par département, tranche, scénario et période).
 - Audit (`livrables/audit_donnees.csv`) : mêmes tranches dans le passé et le futur, 54 saisons par tranche, aucune valeur manquante. Tranches : 74 de 600 à 3 100 m ; 73 de 600 à 3 000 m ; 38 et 05 de 600 à 2 900 m ; 04 de 600 à 2 700 m ; 06 de 600 à 2 500 m.
-- Température convertie de K en °C. Saison nommée par son année de fin (2014 = août 2013 à juillet 2014 pour les jours de neige ; novembre 2013 à avril 2014 pour la température et la neige tombée).
+- Température convertie de K en °C. Saison désignée dans les fichiers par son année de **début** (2014 = août 2014 à juillet 2015 pour les jours de neige ; novembre 2014 à avril 2015 pour la température et la neige tombée). Vérifié en 2026-12 dans les fichiers NetCDF UERRA originaux (axe de temps « jours depuis le 1er août » ; le maximum de 366 jours de neige au sol n'apparaît que pour les saisons contenant un 29 février, par exemple le fichier 1963 = 1963-1964). Les versions 3 à 5 du site affichaient à tort l'année de fin ; la v6 nomme chaque saison par ses deux années.
 
 ## 2. Références
 
