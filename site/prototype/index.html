@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpes 2100 · Prototype comparatif des moteurs 3D (lot 1)</title>
+<link rel="stylesheet" href="lib/maplibre-gl-6.22.0/maplibre-gl.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../" title="Retour à l'atlas v3"><b>Alpes 2100</b><span>Prototype comparatif · lot 1</span></a>
+  <div class="grp" id="gT" role="group" aria-label="Territoire"></div>
+  <div class="grp" id="gE" role="group" aria-label="Échelle"></div>
+  <div class="grp" id="gA" role="group" aria-label="Angle de caméra"></div>
+  <div class="grp" id="gX" role="group" aria-label="Exagération du relief"></div>
+  <div class="grp" id="gD" role="group" aria-label="Nombre de vues"></div>
+  <div class="grp tools">
+    <button id="bLim" title="Limites des départements et frontières">Limites</button>
+    <button id="bSync" title="Les vues suivent les mouvements de la vue manipulée">Synchro</button>
+    <button id="bReset" title="Revenir au cadrage commun">Recadrer</button>
+    <button id="bMesure" title="Mesurer chargement et fluidité">Mesurer</button>
+    <button id="bAide" title="Mode d'emploi" aria-label="Mode d'emploi">?</button>
+  </div>
+</header>
+<p class="lieu" id="lieu"></p>
+<main id="grid" class="grid"></main>
+
+<aside id="mesure" class="drawer" hidden>
+  <div class="dh"><h2>Mesures</h2><button id="mesureFermer" aria-label="Fermer">×</button></div>
+  <p>Chaque moteur coché et affiché est mesuré seul, en plein cadre : temps jusqu'à l'affichage complet de la vue,
+  puis rotation de 90° autour du point visé pendant la durée choisie. Les résultats dépendent de ta machine,
+  de ta connexion et du cache : lance deux fois et garde le second passage pour comparer la fluidité.</p>
+  <h3>Moteurs</h3><div id="mMoteurs" class="chks"></div>
+  <h3>Vues</h3><div id="mVues" class="chks cols"></div>
+  <label>Durée de la rotation <select id="mDuree"><option value="5">5 s</option><option value="8" selected>8 s</option><option value="12">12 s</option></select></label>
+  <div class="row"><button id="bLancer" class="primary">Lancer</button><button id="bCsv">Exporter en CSV</button></div>
+  <p id="mEtat" class="etat"></p>
+  <div id="mRes" class="res"></div>
+</aside>
+
+<aside id="aide" class="drawer" hidden>
+  <div class="dh"><h2>Mode d'emploi</h2><button id="aideFermer" aria-label="Fermer">×</button></div>
+  <p>Ce prototype compare les moteurs candidats de la v4 sur les mêmes territoires, aux mêmes échelles et sous les mêmes angles.
+  Il ne contient pas encore les couches climatiques : il sert à choisir le moteur et les sources de relief et d'image.</p>
+  <ul>
+    <li><b>v3 en ligne</b> : l'atlas actuel tel qu'il est publié (MapLibre 5.24.1, relief GLO-30 à environ 27 m par pixel, image Sentinel-2 à 10 m).</li>
+    <li><b>MapLibre 6 + IGN / swisstopo</b> : MapLibre GL JS 6.22.0, relief Mapterhorn (en France : IGN RGE ALTI 1 m et MNT LiDAR HD 0,5 m ; en Suisse : swissALTI3D 0,5 m ; en Italie : TINITALY 10 m ; tuiles jusqu'au zoom 17, 15 en Italie), orthophotos IGN BD ORTHO (20 cm) en France et SWISSIMAGE en Suisse, Sentinel-2 de la v3 ailleurs.</li>
+    <li><b>CesiumJS + IGN / swisstopo</b> : CesiumJS 1.148.1 avec exactement les mêmes sources, sans compte Cesium ion ni clé.</li>
+    <li><b>Google 3D Tiles</b> : maillage photoréaliste de Google, dans CesiumJS. Nécessite ta clé Google Maps Platform ; rien n'est chargé avant ton clic.</li>
+  </ul>
+  <p><b>Échelle</b> : largeur de terrain couverte au centre de l'écran. <b>Caméra</b> : même point visé, même cap, même inclinaison et même champ (36,87° vertical) dans tous les moteurs.
+  <b>Synchro</b> : quand tu déplaces une vue, les autres la suivent. <b>Im/s</b> : images réellement dessinées par seconde (0 au repos, car aucun moteur ne redessine une vue immobile).</p>
+  <p><b>Limites connues</b> : l'orthophoto IGN est découpée sur le contour de la France tiré d'ADMIN EXPRESS (IGN, précision de quelques mètres) ; SWISSIMAGE l'est sur le contour Natural Earth de la Suisse, avec une marge de 800 m, et passe sous l'IGN. Le long de la frontière italo-suisse, une bande d'image swisstopo hors de Suisse peut donc apparaître. Hors de l'emprise Sentinel-2 de la v3 (4,55–7,95° E, 43,3–46,55° N), le fond reste uni : le fond continu est l'objet du lot 2.
+  Les altitudes Google sont ellipsoïdales : son point visé est relevé de 50 m (géoïde dans les Alpes).</p>
+  <p>Sources et licences : Mapterhorn (catalogue des sources : github.com/mapterhorn/mapterhorn, dossier source-catalog ; IGN RGE ALTI et LiDAR HD sous licence ouverte Etalab 2.0, swisstopo swissALTI3D, INGV TINITALY CC BY 4.0, Copernicus DEM), IGN Géoplateforme (licence ouverte Etalab 2.0), © swisstopo, Copernicus Sentinel-2 (ESA), IGN ADMIN EXPRESS (Etalab 2.0), Natural Earth (domaine public). MapLibre GL JS (BSD-3), CesiumJS (Apache 2.0).</p>
+</aside>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

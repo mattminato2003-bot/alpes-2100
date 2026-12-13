@@ -2,6 +2,10 @@
 
 | Date | Décision | Raison |
 | --- | --- | --- |
+| 2026-12-13 | Prototype dans `site/prototype/`, v3 chargée telle quelle dans un cadre | Comparer sans toucher à la v3 en production |
+| 2026-12-13 | MapLibre 6 et Cesium reçoivent exactement les mêmes sources (Mapterhorn, IGN, SWISSIMAGE, Sentinel-2) | Comparer les moteurs, pas les données |
+| 2026-12-13 | Relief en flux Mapterhorn plutôt que l'élévation IGN du WMTS | Mapterhorn sert du Terrarium lisible par les deux moteurs, d'après IGN RGE ALTI 1 m et LiDAR HD en France ; l'IGN ne sert l'élévation qu'en BIL 32 bits |
+| 2026-12-13 | Orthophotos découpées par contour de pays (ADMIN EXPRESS pour la France), sans filtre de couleur | Hors pays, IGN et swisstopo remplissent en blanc ; un filtre des blancs trouait la neige des sommets frontaliers |
 | 2026-12-13 | Lot 0 démarré : dépôt git, v3 étiquetée, déploiement GitHub Pages préparé | Feu vert de l'utilisateur (« vas-y ») |
 | 2026-12-13 | V4 en site indépendant sur GitHub Pages, MapLibre conservé, flux IGN BD ORTHO 20 cm et swisstopo SWISSIMAGE | Les artefacts Claude interdisent toute tuile externe ; MapLibre n'est pas la limite, les données le sont |
 | 2026-12-13 | Prototype comparatif (v3, MapLibre + IGN, CesiumJS, Google 3D Tiles) avant toute migration | Demande explicite de l'utilisateur |

@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 2026-12-13 — Lot 1 (prototype comparatif)
+- Ajout de `site/prototype/` : comparateur à 1, 2 ou 4 vues (v3 en ligne, MapLibre 6.22.0 + IGN / swisstopo / Mapterhorn, CesiumJS 1.148.1 avec les mêmes sources, Google 3D Tiles sur clé), 3 territoires × 3 échelles × 3 angles, synchro, mesures exportables en CSV.
+- Bibliothèques copiées en local : MapLibre GL JS 6.22.0 (BSD-3), CesiumJS 1.148.1 (Apache 2.0).
+- Contours de découpe des orthophotos : `site/prototype/data/pays.json`, produit par `scripts/07_prototype_pays.py`.
+- Compte rendu : `docs/LOT1_PROTOTYPE.md`. Aucun fichier de la v3 modifié.
+
 ## 2026-12-13 — Lot 0 (sauvegarde et dépôt)
 - Création du dépôt : `site/` = copie exacte de la v3 publiée (artefact version 1796990799-86de), `scripts/`, `data/`, `docs/`.
 - Étiquette git `v3` sur cet état.
