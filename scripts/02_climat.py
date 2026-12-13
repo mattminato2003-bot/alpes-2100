@@ -59,7 +59,7 @@ climat = {"meta": {
     "statistiques": {"moy": "moyenne d'ensemble sur les couples GCM/RCM (9 pour RCP4.5 et RCP8.5)",
                      "q10": "10e centile des valeurs annuelles de l'ensemble des couples GCM/RCM sur la période",
                      "q90": "90e centile des valeurs annuelles de l'ensemble des couples GCM/RCM sur la période"},
-    "annee_saison": "L'année indiquée est celle où se termine la saison (1990 = août 1989 à juillet 1990)."},
+    "annee_saison": "L'année indiquée est celle où commence la saison (1990 = août 1990 à juillet 1991), vérifié dans les fichiers NetCDF UERRA : axe de temps en jours depuis le 1er août, et 366 jours de neige au sol possibles seulement quand la saison contient un 29 février."},
     "deps": [], "passe": {}, "futur": {}}
 for code, nom, nuts in DEPS:
     alts = sorted(fu[fu.departement == nom].altitude_m.unique().tolist())
