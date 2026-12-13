@@ -131,7 +131,8 @@ export async function creerML(el) {
   let exag = 1;
   E.ready = new Promise(res => map.once('load', () => {
     if (exag !== 1) map.setTerrain({ source: 'dem', exaggeration: exag });
-    const a = host.querySelector('.maplibregl-ctrl-attrib'); a && a.classList.remove('maplibregl-compact-show');   // attributions repliées (bouton i)
+    // attributions repliées derrière le bouton i (MapLibre les déplie d'office sur les grandes cartes)
+    map.once('idle', () => { const a = host.querySelector('.maplibregl-ctrl-attrib'); a && a.classList.remove('maplibregl-compact-show'); });
     res();
   }));
   E.setExag = x => { exag = x; if (map.isStyleLoaded()) map.setTerrain({ source: 'dem', exaggeration: x }); };

@@ -74,3 +74,9 @@ machine de l'utilisateur.
 
 Pas de drapé climatique dans les moteurs candidats (le moteur choisi le recevra au lot 2) ; pas de fond continu
 au-delà de l'emprise Sentinel-2 de la v3 (4,55–7,95° E, 43,3–46,55° N), objet du lot 2.
+
+## Captures (rendu logiciel, 13/12/2026)
+
+`docs/captures_lot1/` : grilles à 4 vues en 1920 × 1080 (Chamonix 8 km, Oisans 2 km, Mercantour 30 km) et
+Mercantour 30 km en plein cadre pour MapLibre 6 et Cesium. Dans les grilles, Cesium n'avait pas fini de charger
+au moment de la capture (≈4 min en rendu logiciel) : sa vue y paraît plus grossière qu'une fois chargée.

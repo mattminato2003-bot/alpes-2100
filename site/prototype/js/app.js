@@ -210,7 +210,7 @@ async function lancerMesures() {
       $('mEtat').textContent = `${MOTEURS[P.kind].court} · ${TERRITOIRES[t].nom} · ${e} km…`;
       const n0 = { ...P.E.net() }, c = camCourante();
       const t0 = performance.now(); await P.E.setCam(c);
-      const r = await timeout(P.E.idle(), 60000);
+      const r = await timeout(P.E.idle(), 120000);
       const load = r === 'délai' ? NaN : (performance.now() - t0) / 1000;
       await sleep(300);
       const o = await orbite(P, c, ms);
@@ -230,7 +230,7 @@ async function lancerMesures() {
 const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
 function afficherResultats() {
   $('mRes').innerHTML = `<table><thead><tr><th>Moteur</th><th>Territoire</th><th>Échelle</th><th>Chargement</th><th>Im/s moyen</th><th>Im/s 1 % bas</th><th>Image max</th><th>Requêtes</th><th>Mo</th><th>Erreurs</th></tr></thead><tbody>${
-    bench.rows.map(r => `<tr><td>${r.moteur}</td><td>${r.territoire}</td><td>${r.echelle_km} km</td><td>${fmt(r.chargement_s)} s</td><td>${fmt(r.fps_moyen, 0)}</td><td>${fmt(r.fps_1pc_bas, 0)}</td><td>${fmt(r.image_max_ms, 0)} ms</td><td>${r.requetes}</td><td>${fmt(r.mo)}</td><td>${r.erreurs}</td></tr>`).join('')
+    bench.rows.map(r => `<tr><td>${r.moteur}</td><td>${r.territoire}</td><td>${r.echelle_km} km</td><td>${Number.isFinite(r.chargement_s) ? fmt(r.chargement_s) + ' s' : '> 120 s'}</td><td>${fmt(r.fps_moyen, 0)}</td><td>${fmt(r.fps_1pc_bas, 0)}</td><td>${fmt(r.image_max_ms, 0)} ms</td><td>${r.requetes}</td><td>${fmt(r.mo)}</td><td>${r.erreurs}</td></tr>`).join('')
   }</tbody></table>`;
 }
 function exporterCsv() {
