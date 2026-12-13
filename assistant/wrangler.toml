@@ -1,0 +1,11 @@
+# Déploiement facultatif en ligne de commande (npx wrangler deploy) ; le README décrit aussi la voie par le tableau de bord.
+name = "alpes2100-assistant"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+ALLOWED_ORIGIN = "https://mattminato2003-bot.github.io"
+MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"

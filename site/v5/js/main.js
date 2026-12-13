@@ -1,4 +1,4 @@
-/* Alpes 2100 : démarrage, espaces (#accueil, #explorer, #climat, #projections, #territoires, #labo, #methode) et orchestration */
+/* Alpes 2100 v5 : démarrage, espaces (#accueil, #questions, #carte, #recit, #analyses en mode Expert, #methode), liens partageables et orchestration */
 (async function () {
   const A = window.A, M = window.M, U = window.U, C = window.C, S = A.S, $ = id => document.getElementById(id);
   const bar = $('bootBar'), msg = $('bootMsg');
@@ -19,7 +19,7 @@
   U.buildMarkers(view);
   view.onFrame = () => { U.placeMarkers(view); scaleBar(); };
   view.onHover = U.hover;
-  view.onClick = e => { const wasCut = U.cutMode; const ok = U.click(e); if (wasCut || U.cutMode || !ok) return; if (space === 'territoires') openPanel('info', true); else if (space === 'explorer' || space === 'accueil') pickCard(); };
+  view.onClick = e => { const wasCut = U.cutMode; const ok = U.click(e); if (wasCut || U.cutMode || !ok) return; if (space === 'carte' && !$('info').hidden) U.info(); else if (space === 'carte' || space === 'questions' || space === 'accueil') pickCard(); };
   $('map').addEventListener('mouseleave', A.untip);
   // boussole et échelle
   const comp = document.createElement('div'); comp.className = 'compass';
@@ -73,7 +73,7 @@
   A.compose = schedule;
 
   /* ---------- réactions à l'état ---------- */
-  const segs = { sVar: 'var', sMode: 'rep', sScn: 'scn', sStat: 'stat', sSeuil: 'seuil', pVar: 'pvar' };
+  const segs = { sVar: 'var', sMode: 'rep', sScn: 'scn', sStat: 'stat', sSeuil: 'seuil', pVar: 'pvar', tScn: 'scn' };
   function syncControls() {
     for (const id in segs) $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v) === String(S[segs[id]])));
     $('sMode').querySelector('[data-v=pct]').disabled = S.var === 'temp';
@@ -82,7 +82,9 @@
   }
   A.on((p, src) => {
     if ('var' in p && S.var === 'temp' && S.rep === 'pct') S.rep = 'delta';
-    if ('station' in p && S.station && src !== 'story' && space === 'territoires') openPanel('info', true);
+    if ('station' in p && S.station && src !== 'story' && src !== 'question' && space === 'carte') openPanel('info', true);
+    if ('expert' in p) expertUI();
+    shareSoon();
     if ('cut' in p) railUI();
     const texKeys = ['var', 'rep', 'scn', 'stat', 'seuil', 'ti', 'layers', 'cmp', 'mode'];
     const ovKeys = ['dep', 'layers', 'cut', 'mode'];
@@ -116,7 +118,7 @@
   }
   U.openPanel = openPanel;
   function railUI() {
-    const st = { layers: !$('layers').hidden, info: !$('info').hidden, cut: U.cutMode || !!S.cut, legend: !$('legend').hidden, fs: document.body.classList.contains('fs') };
+    const st = { layers: !$('layers').hidden, info: !$('info').hidden, cmp: S.mode === 'comparer', cut: U.cutMode || !!S.cut, legend: !$('legend').hidden, fs: document.body.classList.contains('fs') };
     document.querySelectorAll('#rail [data-r]').forEach(b => b.setAttribute('aria-pressed', !!st[b.dataset.r]));
   }
   U.railUI = railUI;
@@ -127,18 +129,19 @@
   }
   $('rail').onclick = e => {
     const b = e.target.closest('[data-r]'); if (!b) return; const r = b.dataset.r;
-    if (space === 'accueil' && ['layers', 'info', 'cut', 'legend', 'fs'].includes(r)) go('explorer');
-    if (r === 'layers' || r === 'info') { if (r === 'info' && space !== 'territoires') { go('territoires'); return; } openPanel(r); }
-    else if (r === 'cut') { if (space !== 'territoires') go('territoires'); if (S.cut || U.cutMode) { U.cutMode = false; S.cut = null; A.set({ cut: null }, 'cut'); U.toast(''); } else $('bCut').click(); }
+    if (space !== 'carte' && ['layers', 'info', 'cut', 'cmp'].includes(r)) go('carte');
+    if (r === 'layers' || r === 'info') openPanel(r);
+    else if (r === 'cmp') U.compare(S.mode !== 'comparer');
+    else if (r === 'cut') { if (S.cut || U.cutMode) { U.cutMode = false; S.cut = null; A.set({ cut: null }, 'cut'); U.toast(''); } else $('bCut').click(); }
     else if (r === 'legend') { $('legend').hidden = !$('legend').hidden; }
     else if (r === 'fs') fullscreen(!document.body.classList.contains('fs'));
     railUI();
   };
   $('fsExit').onclick = () => fullscreen(false);
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.body.classList.contains('fs')) fullscreen(false); else if (space === 'labo' || space === 'methode') go(lastMapSpace); } if ((e.key === 'f' || e.key === 'F') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) fullscreen(!document.body.classList.contains('fs')); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.body.classList.contains('fs')) fullscreen(false); else if (space === 'analyses' || space === 'methode') go(lastMapSpace); else if (S.mode === 'comparer' && !document.body.classList.contains('sout')) U.compare(false); } if ((e.key === 'f' || e.key === 'F') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) fullscreen(!document.body.classList.contains('fs')); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs')) fullscreen(false); });
   document.querySelectorAll('[data-close-panel]').forEach(b => b.onclick = () => openPanel(b.dataset.closePanel, false));
-  $('heroClose').onclick = () => go('explorer');
+  $('heroClose').onclick = () => go('carte');
 
   /* ---------- fiche rapide (exploration) ---------- */
   function pickCard() {
@@ -147,60 +150,67 @@
     $('pick').innerHTML = `<button class="ic" aria-label="Fermer" data-x>×</button><b>${A.esc(d.nom)} · tranche ${A.nf(S.alt)} m</b>
       <div class="pv">${A.esc(v.nom)} : <b>${A.nf(raw, v.d)} ${A.esc(v.u)}</b>${S.ti !== A.NY && ref != null ? ` <span class="m">(${A.sg(raw - ref, v.d)} ${A.esc(v.u)} par rapport à la ${A.esc(A.refLabel(S.ti))})</span>` : ''}</div>
       <div class="m">${A.esc(A.tLabel(S.ti))}${S.ti > A.NY ? ' · ' + A.esc(S.scn) : ''} · valeur départementale de la tranche, pas une mesure locale</div>
-      <button class="btn sm pri" data-go="territoires">Analyse territoriale de ce lieu</button>`;
+      <button class="btn sm pri" data-pk="info">Voir le détail de ce lieu</button> <button class="btn sm" data-pk="ask">Poser une question sur ce lieu</button>`;
     $('pick').hidden = false;
   }
-  $('pick').onclick = e => { if (e.target.closest('[data-x]')) $('pick').hidden = true; const g = e.target.closest('[data-go]'); if (g) { $('pick').hidden = true; go(g.dataset.go); openPanel('info', true); } };
+  $('pick').onclick = e => { if (e.target.closest('[data-x]')) $('pick').hidden = true; const g = e.target.closest('[data-pk]'); if (!g) return; $('pick').hidden = true;
+    if (g.dataset.pk === 'info') { go('carte'); openPanel('info', true); }
+    else { go('questions'); const P = S.station ? `à ${S.station}` : `${E.dans(E.place({ type: 'dep', code: S.dep }))} à ${A.nf(S.alt)} m`; Q.ask(`Combien de jours de neige ${P} en 2081-2100 ?`); } };
 
   /* ---------- accueil ---------- */
   function heroKpis() {
-    const c = S.dep, d = A.byCode[c], i = A.ai(c, S.alt), k = 'RCP8.5|2081-2100';
-    if (i < 0) return;
-    const F = A.C.futur[c], h = F['HIST|1986-2005'], f = F[k];
-    const r0 = A.I.seuils[c][100]['HIST|1986-2005'], r1 = A.I.seuils[c][100][k];
-    $('heroKpis').innerHTML = `<div class="k"><div class="t">Durée d'enneigement</div><div class="n neg">${A.sg(f.jours.moy[i] - h.jours.moy[i])} j</div><div class="t">${A.nf(h.jours.moy[i])} → ${A.nf(f.jours.moy[i])} jours ≥ 30 cm</div></div>
-      <div class="k"><div class="t">Anomalie thermique hivernale</div><div class="n neg">${A.sg(f.temp.moy[i] - h.temp.moy[i], 1)} °C</div><div class="t">${A.nf(h.temp.moy[i], 1)} → ${A.nf(f.temp.moy[i], 1)} °C, nov.-avril</div></div>
-      <div class="k"><div class="t">Précipitations neigeuses</div><div class="n neg">${A.sg((f.neige.moy[i] - h.neige.moy[i]) / h.neige.moy[i] * 100)} %</div><div class="t">${A.nf(h.neige.moy[i])} → ${A.nf(f.neige.moy[i])} kg m⁻²</div></div>
-      <div class="k"><div class="t">Altitude des 100 jours</div><div class="n neg">${r0.alt != null && r1.alt != null ? A.sg(r1.alt - r0.alt) + ' m' : '–'}</div><div class="t">${A.seuilTxt(r0)} → ${A.seuilTxt(r1)}</div></div>`;
-    $('heroNote').textContent = `${d.nom}, tranche ${A.nf(S.alt)} m, scénario RCP8.5 (forçage élevé), moyenne d'ensemble 2081-2100 comparée à la référence 1986-2005 des mêmes modèles. * : profil non monotone. Source : C3S, sis-tourism-snow-indicators.`;
+    if (heroKpis.done) return; heroKpis.done = 1;
+    const P = E.place({ type: 'all' }), F4 = 'RCP4.5|2081-2100', F8 = 'RCP8.5|2081-2100', j = k => E.pv(P, 'jours', k, 1800), t = k => E.pv(P, 'temp', k, 1800);
+    const s0 = E.seuil(P, 100, E.HK), s4 = E.seuil(P, 100, F4), s8 = E.seuil(P, 100, F8), al = r => r && r.alt != null ? A.nf(E.R.alt(r.alt)) + ' m' : '–';
+    $('heroKpis').innerHTML = `<div class="k"><div class="t">Jours de neige au sol à 1 800 m</div><div class="n">${A.nf(j(E.HK))} <small>→</small> <span class="c45">${A.nf(j(F4))}</span> <small>ou</small> <span class="c85">${A.nf(j(F8))}</span></div><div class="t">jours par an, au moins 30 cm de neige naturelle</div></div>
+      <div class="k"><div class="t">Altitude où la neige tient 100 jours</div><div class="n">${al(s0)} <small>→</small> <span class="c45">${al(s4)}</span> <small>ou</small> <span class="c85">${al(s8)}</span></div><div class="t">repère classique pour le ski</div></div>
+      <div class="k"><div class="t">Réchauffement de l'hiver à 1 800 m</div><div class="n"><span class="c45">${A.sg(E.R.t(t(F4) - t(E.HK)), 1)}</span> <small>ou</small> <span class="c85">${A.sg(E.R.t(t(F8) - t(E.HK)), 1)} °C</span></div><div class="t">température moyenne de novembre à avril</div></div>`;
+    $('heroNote').innerHTML = `Alpes françaises (6 départements), fin du XXᵉ siècle (1986-2005) → 2081-2100, avec des <span class="c45">émissions modérées</span> ou de <span class="c85">fortes émissions</span>. Moyennes de 20 ans d'un ensemble de modèles. Source : Copernicus C3S.`;
   }
 
   /* ---------- espaces ---------- */
-  // accueil (présentation) · explorer (carte seule) · climat (récit) · projections (comparateur)
-  // territoires (analyse du lieu, coupe) · labo (statistiques) · methode
-  const SPACES = ['accueil', 'explorer', 'climat', 'projections', 'territoires', 'labo', 'methode'];
-  const MODE = { accueil: 'explorer', explorer: 'explorer', climat: 'recit', projections: 'comparer', territoires: 'explorer' };
-  let space = null, lastMapSpace = 'explorer';
+  // accueil (présentation) · questions (assistant) · carte (exploration, analyse du lieu, coupe, rideau de comparaison)
+  // recit (5 étapes, mode soutenance) · analyses (mode Expert) · methode ; les anciennes adresses de la v4 restent valides
+  const SPACES = ['accueil', 'questions', 'carte', 'recit', 'analyses', 'methode'];
+  const ALIAS = { explorer: 'carte', territoires: 'carte', projections: 'carte', climat: 'recit', labo: 'analyses' };
+  let space = null, lastMapSpace = 'carte';
+  function applyMode(m) {
+    const prevMode = S.mode; S.mode = m; document.body.dataset.mode = m;
+    const story = m === 'recit', cmp = m === 'comparer';
+    $('story').hidden = !story; $('storyNav').hidden = !story;
+    $('cmpCtl').hidden = !cmp; $('cmpBar').hidden = !cmp; $('cmpLabA').hidden = !cmp; $('cmpLabB').hidden = !cmp; $('time').hidden = cmp;
+    if (cmp && !S.cmp) S.cmp = { A: { var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', ti: A.NY }, B: { var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', ti: A.NY + 3 }, split: .5 };
+    if (story && prevMode !== 'recit') ST.start(); else if (!story && prevMode === 'recit') ST.stop && ST.stop();
+    if (prevMode !== m) A.set({ mode: m }, 'mode');
+    railUI();
+  }
+  // rideau de comparaison : un outil de la carte (ex-espace Projections)
+  U.compare = on => { if (space !== 'carte') go('carte'); if (on) { openPanel('layers', false); openPanel('info', false); } applyMode(on ? 'comparer' : 'explorer'); setTimeout(() => { mp.resize(); if (viewB && !$('mapB').hidden) viewB.map.resize(); }, 30); };
   function go(sp, fromHash) {
+    sp = ALIAS[sp] || sp;
     if (!SPACES.includes(sp)) sp = 'accueil';
+    if (sp === 'analyses' && !S.expert) A.set({ expert: true }, 'ui');
     if (sp === space) return;
     const prev = space; space = sp; document.body.dataset.space = sp; A.untip();
-    if (!fromHash && location.hash.slice(1) !== sp) { try { history.pushState(null, '', '#' + sp); } catch (e) { location.hash = sp; } }
+    if (!fromHash) { try { history.pushState(null, '', '#' + sp); } catch (e) { location.hash = sp; } }
     document.querySelectorAll('.spaces [data-space]').forEach(b => b.setAttribute('aria-current', b.dataset.space === sp ? 'page' : 'false'));
-    const overlay = sp === 'labo' || sp === 'methode';
-    ['labo', 'methode'].forEach(x => $(x).hidden = x !== sp);
-    if (overlay) { if (sp === 'labo') L.open(); else L.methode(); view.auto = false; return; }
+    const overlay = sp === 'analyses' || sp === 'methode';
+    $('ask').hidden = sp !== 'questions';
+    $('labo').hidden = sp !== 'analyses'; $('methode').hidden = sp !== 'methode';
+    if (overlay) { if (sp === 'analyses') L.open(); else L.methode(); view.auto = false; return; }
     lastMapSpace = sp;
-    // présentation
     const hero = sp === 'accueil';
     $('hero').hidden = false; $('hero').classList.toggle('gone', !hero); if (!hero) setTimeout(() => { if (space !== 'accueil') $('hero').hidden = true; }, 600);
     document.body.classList.toggle('intro', hero);
+    $('ask').hidden = sp !== 'questions';
     $('pick').hidden = true;
-    // mode de la carte
-    const m = MODE[sp], prevMode = S.mode; S.mode = m; document.body.dataset.mode = m;
-    const story = m === 'recit', cmp = m === 'comparer';
-    $('story').hidden = !story; $('storyNav').hidden = !story;
-    if (sp !== 'territoires') { openPanel('info', false); if (U.cutMode) { U.cutMode = false; $('bCut').classList.remove('on'); U.toast(''); } if (S.cut) { S.cut = null; A.set({ cut: null }, 'cut'); } }
-    if (story || cmp || sp === 'accueil') openPanel('layers', false);
-    if (sp === 'territoires') openPanel('info', true);
-    if (sp === 'projections') { openPanel('layers', false); }
-    $('cmpCtl').hidden = !cmp; $('cmpBar').hidden = !cmp; $('cmpLabA').hidden = !cmp; $('cmpLabB').hidden = !cmp; $('time').hidden = cmp;
-    if (cmp && !S.cmp) S.cmp = { A: { var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', ti: A.NY }, B: { var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', ti: A.NY + 3 }, split: .5 };
-    if (story) ST.start(); else if (prevMode === 'recit') ST.stop && ST.stop();
+    if (sp !== 'carte') { openPanel('info', false); openPanel('layers', false); if (U.cutMode) { U.cutMode = false; $('bCut').classList.remove('on'); U.toast(''); } if (S.cut) { S.cut = null; A.set({ cut: null }, 'cut'); } }
+    applyMode(sp === 'recit' ? 'recit' : 'explorer');
+    if (sp === 'questions') setTimeout(() => { if (innerWidth > 900) $('qIn').focus(); }, 300);
     view.auto = hero;
-    if (prev === 'accueil' && !hero && sp === 'explorer') view.flyTo(home, 2600);
+    if (prev === 'accueil' && !hero) view.flyTo(home, 2600);
     if (hero && prev) view.flyTo(intro(), 3200);
-    A.set({ mode: m }, 'mode'); railUI();
+    railUI();
     setTimeout(() => { mp.resize(); if (viewB && !$('mapB').hidden) viewB.map.resize(); }, 30);
   }
   window.GO = go; U.go = go;
@@ -208,27 +218,65 @@
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => go(lastMapSpace));
   $('lClose').onclick = () => go(lastMapSpace);
-  addEventListener('hashchange', () => go(location.hash.slice(1), true));
+  addEventListener('hashchange', () => { if (sharing) return; readHash(); });
+
+  /* ---------- modes Découvrir / Expert ---------- */
+  function expertUI() {
+    document.body.classList.toggle('expert', !!S.expert);
+    document.querySelectorAll('.modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.mode === +!!S.expert)));
+    if (!S.expert) { const p = {}; if (S.stat !== 'moy') p.stat = 'moy'; if (S.rep === 'pct' && S.mode !== 'recit') p.rep = 'delta'; if (Object.keys(p).length) A.set(p, 'ui'); if (space === 'analyses') go(lastMapSpace); }
+    try { localStorage.setItem('alpes2100.expert', S.expert ? '1' : '0'); } catch (e) { }
+  }
+  document.querySelector('.modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) A.set({ expert: b.dataset.mode === '1' }, 'ui'); };
+
+  /* ---------- liens partageables : #carte?v=jours&r=abs&s=RCP8.5&t=57&d=73&a=1800 ; #questions?q=... ---------- */
+  let sharing = false, shareT = 0;
+  const KEYS = { v: 'var', r: 'rep', s: 'scn', t: 'ti', d: 'dep', a: 'alt', n: 'seuil', st: 'station' };
+  A.share = () => {
+    if (space !== 'carte' && space !== 'recit') return location.href;
+    const q = new URLSearchParams(); for (const k in KEYS) { const v = S[KEYS[k]]; if (v != null && v !== '') q.set(k, v); }
+    if (S.mode === 'comparer') q.set('cmp', '1'); if (S.expert) q.set('x', '1');
+    const h = '#' + space + '?' + q.toString();
+    if (location.hash !== h) { sharing = true; try { history.replaceState(null, '', h); } catch (e) { } setTimeout(() => sharing = false, 0); }
+    return location.href;
+  };
+  function shareSoon() { clearTimeout(shareT); shareT = setTimeout(A.share, 400); }
+  function readHash() {
+    const h = decodeURIComponent(location.hash.slice(1)), [sp, qs] = h.split('?'), q = new URLSearchParams(qs || '');
+    if (q.get('x') === '1' && !S.expert) A.set({ expert: true }, 'hash');
+    go(sp || 'accueil', true);
+    const p = {};
+    for (const k in KEYS) if (q.has(k)) { const v = q.get(k), key = KEYS[k]; p[key] = ['ti', 'alt', 'seuil'].includes(key) ? +v : v; }
+    if (p.var && !A.VARS[p.var]) delete p.var; if (p.dep && !A.byCode[p.dep]) delete p.dep; if (p.scn && !['RCP4.5', 'RCP8.5'].includes(p.scn)) delete p.scn;
+    if (p.ti != null && !(p.ti >= 0 && p.ti < A.NT())) delete p.ti; if (p.rep && !['abs', 'delta', 'pct'].includes(p.rep)) delete p.rep;
+    if (Object.keys(p).length) A.set(p, 'hash');
+    if (q.get('cmp') === '1' || sp === 'projections') U.compare(true);
+    if ((sp === 'questions') && q.get('q')) setTimeout(() => Q.ask(q.get('q')), 400);
+  }
+  $('tScn').onclick = e => { const b = e.target.closest('button'); if (b) A.set({ scn: b.dataset.v }, 'ui'); };
+  $('bAnim').onclick = () => U.animSeuil();
+  $('bLink').onclick = () => { const u = A.share(); navigator.clipboard && navigator.clipboard.writeText(u).then(() => U.toast('Lien de cette vue copié.'), () => U.toast(u)); };
+  $('bFiche').onclick = () => U.fiche();
 
   /* ---------- comparateur (espace Projections) ---------- */
-  const PRESETS = [['Référence / 2081-2100', { A: { ti: A.NY, scn: 'RCP8.5' }, B: { ti: A.NY + 3, scn: 'RCP8.5' } }], ['RCP4.5 / RCP8.5 en 2081-2100', { A: { ti: A.NY + 3, scn: 'RCP4.5' }, B: { ti: A.NY + 3, scn: 'RCP8.5' } }],
-    ['2041-2060 / 2081-2100', { A: { ti: A.NY + 2 }, B: { ti: A.NY + 3 } }], ['Saison 1961 / saison 2014 (UERRA)', { A: { ti: 0 }, B: { ti: A.NY - 1 } }], ['Jours / anomalie thermique', { A: { var: 'jours', rep: 'abs', ti: A.NY + 3 }, B: { var: 'temp', rep: 'delta', ti: A.NY + 3 } }]];
-  const tOpts = sel => [...A.YEARS.map((y, i) => [i, String(y) + ' (UERRA)']), [A.NY, '1986-2005 (référence modèles)'], ...A.PER.map((p, k) => [A.NY + 1 + k, p])].map(([v, t]) => `<option value="${v}" ${+sel === v ? 'selected' : ''}>${t}</option>`).join('');
+  const PRESETS = [['1986-2005 / 2081-2100', { A: { ti: A.NY, scn: 'RCP8.5' }, B: { ti: A.NY + 3, scn: 'RCP8.5' } }], ['Émissions modérées / fortes, 2081-2100', { A: { ti: A.NY + 3, scn: 'RCP4.5' }, B: { ti: A.NY + 3, scn: 'RCP8.5' } }],
+    ['2041-2060 / 2081-2100', { A: { ti: A.NY + 2 }, B: { ti: A.NY + 3 } }], ['Saison 1960-1961 / saison 2013-2014', { A: { ti: 0 }, B: { ti: A.NY - 1 } }], ['Jours de neige / réchauffement', { A: { var: 'jours', rep: 'abs', ti: A.NY + 3 }, B: { var: 'temp', rep: 'delta', ti: A.NY + 3 } }]];
+  const tOpts = sel => [...A.YEARS.map((y, i) => [i, 'Saison ' + (y - 1) + '-' + y]), [A.NY, '1986-2005 (fin du XXᵉ siècle)'], ...A.PER.map((p, k) => [A.NY + 1 + k, p])].map(([v, t]) => `<option value="${v}" ${+sel === v ? 'selected' : ''}>${t}</option>`).join('');
   function cmpUI() {
     const c = S.cmp, side = s => `<div><h3>${s === 'A' ? 'À gauche' : 'À droite'}</h3>
       <select data-s="${s}" data-k="var" aria-label="Variable">${Object.keys(A.VARS).map(v => `<option value="${v}" ${c[s].var === v ? 'selected' : ''}>${A.VARS[v].nom}</option>`).join('')}</select>
       <select data-s="${s}" data-k="rep" aria-label="Représentation"><option value="abs" ${c[s].rep === 'abs' ? 'selected' : ''}>Valeur</option><option value="delta" ${c[s].rep === 'delta' ? 'selected' : ''}>Écart à la référence</option>${c[s].var !== 'temp' ? `<option value="pct" ${c[s].rep === 'pct' ? 'selected' : ''}>Écart relatif</option>` : ''}</select>
       <select data-s="${s}" data-k="ti" aria-label="Période">${tOpts(c[s].ti)}</select>
-      <select data-s="${s}" data-k="scn" aria-label="Scénario"><option value="RCP4.5" ${c[s].scn === 'RCP4.5' ? 'selected' : ''}>RCP4.5, forçage intermédiaire</option><option value="RCP8.5" ${c[s].scn === 'RCP8.5' ? 'selected' : ''}>RCP8.5, forçage élevé</option></select></div>`;
+      <select data-s="${s}" data-k="scn" aria-label="Scénario"><option value="RCP4.5" ${c[s].scn === 'RCP4.5' ? 'selected' : ''}>Émissions modérées (RCP4.5)</option><option value="RCP8.5" ${c[s].scn === 'RCP8.5' ? 'selected' : ''}>Fortes émissions (RCP8.5)</option></select></div>`;
     const sa = A.surfSeuil({ ...S, ...c.A }), sbb = A.surfSeuil({ ...S, ...c.B });
-    $('cmpCtl').innerHTML = side('A') + side('B') + `<div class="presets">Comparaisons : ${PRESETS.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('')}</div>
+    $('cmpCtl').innerHTML = `<button class="ic cx" data-cx aria-label="Fermer la comparaison" title="Fermer la comparaison">×</button>` + side('A') + side('B') + `<div class="presets">Comparaisons : ${PRESETS.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('')}</div>
       <div class="stat">Surface des six départements dont la tranche atteint ${S.seuil} jours : <b>${A.nf(sa.km2)} km²</b> (${A.nf(sa.pct, 1)} %) à gauche, <b>${A.nf(sbb.km2)} km²</b> (${A.nf(sbb.pct, 1)} %) à droite${sa.km2 > 0 ? `, soit ${A.sg((sbb.km2 - sa.km2) / sa.km2 * 100)} %` : ''}. ${c.A.var === c.B.var && c.A.rep === c.B.rep ? 'Même échelle de couleurs des deux côtés.' : 'Attention : deux variables, deux échelles différentes.'}</div>`;
-    const lab = s => `${A.VARS[c[s].var].nom}${c[s].rep !== 'abs' ? ' (écart)' : ''} · ${A.tLabel(c[s].ti)}${c[s].ti > A.NY ? ' · ' + c[s].scn : ''}`;
+    const lab = s => `${A.VARS[c[s].var].nom}${c[s].rep !== 'abs' ? ' (écart)' : ''} · ${A.tLabel(c[s].ti)}${c[s].ti > A.NY ? ' · ' + A.SCN[c[s].scn] : ''}`;
     $('cmpLabA').textContent = lab('A'); $('cmpLabB').textContent = lab('B');
     $('cmpBar').style.left = (c.split * 100) + '%'; clipB();
   }
   $('cmpCtl').onchange = e => { const s = e.target.dataset.s, k = e.target.dataset.k; if (!s) return; S.cmp[s][k] = k === 'ti' ? +e.target.value : e.target.value; if (S.cmp[s].var === 'temp' && S.cmp[s].rep === 'pct') S.cmp[s].rep = 'delta'; A.set({ cmp: S.cmp }, 'ui'); };
-  $('cmpCtl').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; const p = PRESETS[+b.dataset.p][1]; Object.assign(S.cmp.A, p.A); Object.assign(S.cmp.B, p.B); A.set({ cmp: S.cmp }, 'ui'); };
+  $('cmpCtl').onclick = e => { if (e.target.closest('[data-cx]')) { U.compare(false); return; } const b = e.target.closest('[data-p]'); if (!b) return; const p = PRESETS[+b.dataset.p][1]; Object.assign(S.cmp.A, p.A); Object.assign(S.cmp.B, p.B); A.set({ cmp: S.cmp }, 'ui'); };
   const cb = $('cmpBar'); let cdrag = false;
   const setSplit = x => { S.cmp.split = Math.max(.02, Math.min(.98, x)); cb.style.left = (S.cmp.split * 100) + '%'; cb.setAttribute('aria-valuenow', Math.round(S.cmp.split * 100)); clipB(); };
   cb.onpointerdown = e => { cdrag = true; cb.setPointerCapture(e.pointerId); };
@@ -239,11 +287,11 @@
 
   /* ---------- lancement ---------- */
   document.body.dataset.mode = 'explorer';
-  U.buildTimeline(); U.buildSearch(); L.init(); ST.init();
-  syncControls(); U.legend(); U.info(); heroKpis(); railUI();
+  try { S.expert = localStorage.getItem('alpes2100.expert') === '1'; } catch (e) { }
+  U.buildTimeline(); U.buildSearch(); L.init(); ST.init(); Q.init();
+  syncControls(); U.legend(); U.info(); heroKpis(); railUI(); expertUI();
   view.overlay(S); M.compose(S, view);
-  const start = location.hash.slice(1);
-  go(SPACES.includes(start) ? start : 'accueil', true);
+  readHash();
   const reveal = () => { bar.style.width = '100%'; setTimeout(() => { $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500); }, 150); };
   let revealed = false; const once = () => { if (!revealed) { revealed = true; reveal(); } };
   mp.once('idle', once); setTimeout(once, 6000);
@@ -251,6 +299,6 @@
   // mouvement de caméra d'ouverture : de l'arc alpin entier vers les Alpes du Nord
   view.ready.then(() => {
     if (space === 'accueil') view.flyTo(intro(), 5200, () => { if (space === 'accueil') view.auto = true; }, 1);
-    else if (space === 'explorer' || space === 'territoires') view.flyTo(home, 3200);
+    else if (space === 'carte' || space === 'questions') view.flyTo(home, 3200);
   });
 })();

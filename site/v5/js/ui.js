@@ -54,10 +54,21 @@ window.U = (function () {
       if (show && intro && (m.kind === 'station' || (m.kind === 'ville' && m.f.properties.role !== 'préfecture'))) show = false; // accueil épuré
       if (show && m.kind === 'ville' && z < 8.2 && m.f.properties.role !== 'préfecture') show = false;
       if (show && m.kind === 'dep' && z > 10.5) show = false;
-      m.el.classList.toggle('off', !show);
+      m.show = show;
       if (m.kind === 'station') m.el.firstChild.classList.toggle('sel', S.station === m.f.properties.nom);
     }
+    // v5 : étiquettes qui se chevauchent : on garde la plus importante (préfectures, départements, grands sommets, le reste)
+    if (!list._ord) list._ord = list.filter(m => m.kind !== 'station').sort((a, b) => prio(a) - prio(b));
+    const boxes = [];
+    for (const m of list._ord) {
+      if (!m.show) continue;
+      const g = m.f.geometry.coordinates, q = mp.project([g[0], g[1]]), w = (m.f.properties.nom || '').length * 6.4 + 16, h = 18;
+      const bx = [q.x - w / 2, q.y - h / 2, q.x + w / 2, q.y + h / 2];
+      if (boxes.some(o => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) m.show = false; else boxes.push(bx);
+    }
+    for (const m of list) m.el.classList.toggle('off', !m.show);
   };
+  const prio = m => m.kind === 'ville' && m.f.properties.role === 'préfecture' ? 0 : m.kind === 'dep' ? 1 : m.kind === 'sommet' && m.f.properties.alt_mnt > 3800 ? 2 : m.kind === 'ville' ? 3 : 4;
   U.markTip = (e, m) => {
     const p = m.f.properties;
     if (m.kind === 'station') A.tip(e, `<b>${A.esc(p.nom)}</b> · ${A.esc(A.byCode[p.dep].nom)}<br>Station ${A.nf(p.alt_station)} m · domaine ${A.nf(p.alt_min)}-${A.nf(p.alt_max)} m<br><span class="m">Station de ${p.classe} altitude · clic pour l'exposition climatique</span>`);
@@ -73,18 +84,30 @@ window.U = (function () {
   /* ---------- légende ---------- */
   U.legend = () => {
     const cmp = A.S.mode === 'comparer' && A.S.cmp, LS = cmp ? { ...A.S, ...A.S.cmp.A } : A.S;
-    const sc = A.scale(LS.var, LS.rep), v = A.VARS[LS.var], ti = LS.ti;
+    const sc = A.scale(LS.var, LS.rep), v = A.VARS[LS.var], ti = LS.ti, fut = ti > A.NY;
     const ref = LS.rep === 'abs' ? '' : ` par rapport à la ${A.refLabel(ti)}`;
-    $('legend').innerHTML = `<b>${A.esc(sc.t)}${A.esc(ref)}</b><div class="bar" style="background:${A.grad(sc)}"></div><div class="ends"><span>${A.sg(sc.d[0]) === '–' ? '' : (LS.rep === 'abs' ? A.nf(sc.d[0]) : A.sg(sc.d[0]))}</span>${sc.mid != null ? `<span>${A.nf(sc.mid)}</span>` : ''}<span>${LS.rep === 'abs' ? A.nf(sc.d[1]) : A.sg(sc.d[1])} ${A.esc(sc.u)}</span></div>
-      <div class="lg2"><span><i style="background:#fff;border-radius:0;height:2px;width:14px;vertical-align:3px"></i>Isoligne ${LS.seuil} j</span><span><i style="background:#f08a4b;border-radius:2px;transform:rotate(45deg)"></i>Station basse</span><span><i style="background:#e8c26a;border-radius:2px;transform:rotate(45deg)"></i>moyenne</span><span><i style="background:#8ec5ea;border-radius:2px;transform:rotate(45deg)"></i>haute</span></div>
-      <div class="warn">${cmp ? 'Échelle du côté gauche ; elle vaut aussi à droite si la variable et la représentation sont les mêmes. ' : ''}${A.esc(A.tLabel(ti))} · ${A.esc(A.tSub(ti))}${ti > A.NY ? ' · ' + A.esc(A.STAT[LS.stat]) : ''}. Spatialisation indicative : chaque pixel du MNT reçoit la valeur de la tranche de 100 m de son département. Ce n'est ni une mesure locale ni une image de la neige à une date.</div>`;
+    const quoi = `${A.tLabel(ti)}${fut ? ' · ' + A.SCN[LS.scn] : ''}${fut && A.S.expert && LS.stat !== 'moy' ? ' · ' + A.STAT[LS.stat] : ''}`;
+    const iso = A.S.layers.seuil ? `<span><i class="lgl w"></i>${LS.seuil} jours, ${fut ? 'période choisie' : A.esc(A.tLabel(ti))}</span>${fut ? `<span><i class="lgl b"></i>${LS.seuil} jours en 1986-2005</span>` : ''}` : '';
+    $('legend').innerHTML = `<p class="lq">${A.esc(quoi)}</p><b>${A.esc(sc.t)}${A.esc(ref)}</b><div class="bar" style="background:${A.grad(sc)}"></div><div class="ends"><span>${A.sg(sc.d[0]) === '–' ? '' : (LS.rep === 'abs' ? A.nf(sc.d[0]) : A.sg(sc.d[0]))}</span>${sc.mid != null ? `<span>${A.nf(sc.mid)}</span>` : ''}<span>${LS.rep === 'abs' ? A.nf(sc.d[1]) : A.sg(sc.d[1])} ${A.esc(sc.u)}</span></div>
+      ${LS.var === 'neige' && LS.rep === 'abs' ? `<p class="lq m">${A.esc(A.cmTxt(sc.d[1]))} pour ${A.nf(sc.d[1])} mm</p>` : ''}
+      <div class="lg2">${iso}<span><i style="background:#f08a4b;border-radius:2px;transform:rotate(45deg)"></i>Station basse</span><span><i style="background:#e8c26a;border-radius:2px;transform:rotate(45deg)"></i>moyenne</span><span><i style="background:#8ec5ea;border-radius:2px;transform:rotate(45deg)"></i>haute</span></div>
+      <details class="warn"><summary>Comment lire cette carte</summary>${cmp ? 'Échelle du côté gauche ; elle vaut aussi à droite si la variable et la représentation sont les mêmes. ' : ''}${A.esc(A.tSub(ti))}. Chaque point du relief reçoit la valeur de sa ${A.gl('tranche', 'tranche de 100 m')} dans son département : ce n'est ni une mesure locale ni une image de la neige à une date. Le relief affiché (modèles nationaux 1 à 10 m) est plus fin que les données climatiques.</details>`;
+  };
+  // v5 : anime la remontée du seuil des 100 jours, de 1986-2005 à 2081-2100, dans le scénario choisi
+  U.animSeuil = () => {
+    U.stop(); clearTimeout(U._as);
+    const L = { ...A.S.layers, seuil: true, data: true };
+    A.set({ var: 'jours', rep: 'abs', seuil: 100, ti: A.NY, layers: L }, 'anim');
+    let t = A.NY; U.toast(`Seuil des 100 jours : 1986-2005, puis ${A.PER.join(', ')} (${A.SCN[A.S.scn]}).`);
+    const step = () => { if (t >= A.NY + 3) return; t++; A.set({ ti: t }, 'anim'); U._as = setTimeout(step, 2200); };
+    U._as = setTimeout(step, 2200);
   };
 
   /* ---------- panneau d'analyse ---------- */
   U.info = () => {
     const d = A.byCode[S.dep], i = A.ai(S.dep, S.alt), ti = S.ti, isY = ti < A.NY;
     $('iTitle').textContent = d.nom + (S.station ? ' · ' + S.station : '');
-    $('iCtx').textContent = `${A.nf(S.alt)} m · ${A.tLabel(ti)}${ti > A.NY ? ' · ' + S.scn : ''} · comparé à la ${A.refLabel(ti)}`;
+    $('iCtx').textContent = `${A.nf(S.alt)} m · ${A.tLabel(ti)}${ti > A.NY ? ' · ' + A.SCN[S.scn] : ''} · comparé à la ${A.refLabel(ti)}`;
     $('sAlt').min = d.alts[0]; $('sAlt').max = d.alts[d.alts.length - 1]; $('sAlt').value = S.alt; $('altV').textContent = A.nf(S.alt) + ' m';
     const k = [];
     if (i < 0) { $('iKpis').innerHTML = `<div class="k" style="grid-column:1/-1"><div class="t">Pas de tranche ${A.nf(S.alt)} m pour ${A.esc(d.nom)} (tranches ${A.nf(d.alts[0])} à ${A.nf(d.alts[d.alts.length - 1])} m).</div></div>`; }
@@ -92,11 +115,11 @@ window.U = (function () {
       const j = A.raw(S.dep, 'jours', ti, i), jr = A.ref(S.dep, 'jours', ti, i), t = A.raw(S.dep, 'temp', ti, i), tr = A.ref(S.dep, 'temp', ti, i), n = A.raw(S.dep, 'neige', ti, i), nr = A.ref(S.dep, 'neige', ti, i);
       const same = ti === A.NY;
       const pct = jr > 0 ? (j - jr) / jr * 100 : null;
-      k.push(`<div class="k"><div class="t">A · Durée d'enneigement</div><div class="n">${A.nf(j)} j</div><div class="t">${same ? 'référence modèles' : `${A.sg(j - jr)} j${pct != null ? ` · ${A.sg(pct)} %` : ''} <span class="m">(réf. ${A.nf(jr)} j)</span>`}</div>${jr != null && jr < 10 && !same ? '<div class="w">référence < 10 j : % peu fiable</div>' : ''}</div>`);
-      k.push(`<div class="k"><div class="t">C · Température hivernale</div><div class="n">${A.nf(t, 1)} °C</div><div class="t">${same ? 'référence modèles' : `anomalie ${A.sg(t - tr, 1)} °C`}</div></div>`);
-      k.push(`<div class="k"><div class="t">D · Précipitations neigeuses</div><div class="n">${A.nf(n)} <small style="font-size:12px">kg m⁻²</small></div><div class="t">${same ? 'référence modèles' : `${A.sg(n - nr)} · ${A.sg(nr ? (n - nr) / nr * 100 : null)} %`}</div></div>`);
+      k.push(`<div class="k"><div class="t">Jours de neige au sol</div><div class="n">${A.nf(j)} j</div><div class="t">${same ? 'fin du XXᵉ siècle (modèles)' : `${A.sg(j - jr)} j${pct != null ? ` · ${A.sg(pct)} %` : ''} <span class="m">(réf. ${A.nf(jr)} j)</span>`}</div>${jr != null && jr < 10 && !same ? '<div class="w">référence < 10 j : % peu fiable</div>' : ''}</div>`);
+      k.push(`<div class="k"><div class="t">Température hivernale</div><div class="n">${A.nf(t, 1)} °C</div><div class="t">${same ? 'fin du XXᵉ siècle (modèles)' : `${A.sg(t - tr, 1)} °C de réchauffement`}</div></div>`);
+      k.push(`<div class="k"><div class="t">Neige tombée (nov.-avril)</div><div class="n">${A.nf(n)} <small style="font-size:12px">mm d'eau</small></div><div class="t">${same ? A.esc(A.cmTxt(n)) : `${A.sg(n - nr)} mm · ${A.sg(nr ? (n - nr) / nr * 100 : null)} %`}</div></div>`);
       const r0 = isY ? A.seuilProfil(d.alts, A.refU[S.dep].jours, S.seuil) : A.seuilAt(S.dep, S.seuil, A.NY), r1 = A.seuilAt(S.dep, S.seuil, ti);
-      k.push(`<div class="k"><div class="t">E · Altitude des ${S.seuil} jours</div><div class="n">${A.esc(A.seuilTxt(r1))}</div><div class="t">${same ? A.esc(A.seuilNote(r1)) : `réf. ${A.esc(A.seuilTxt(r0))}${r0.alt != null && r1.alt != null ? ` · ${A.sg(r1.alt - r0.alt)} m` : ''}`}</div></div>`);
+      k.push(`<div class="k"><div class="t">Altitude des ${S.seuil} jours</div><div class="n">${A.esc(A.seuilTxt(r1))}</div><div class="t">${same ? A.esc(A.seuilNote(r1)) : `réf. ${A.esc(A.seuilTxt(r0))}${r0.alt != null && r1.alt != null ? ` · ${A.sg(r1.alt - r0.alt)} m` : ''}`}</div></div>`);
       $('iKpis').innerHTML = k.join('');
     }
     // profil
@@ -104,18 +127,18 @@ window.U = (function () {
     if (isY) { series.push({ n: 'Moyenne UERRA 1961-1990', v: A.refU[S.dep][pv], c: 'var(--mute)', dash: 1 }); series.push({ n: 'Saison ' + A.YEARS[ti], v: cur, c: '#8ec5ea', w: 2.4 }); }
     else {
       const H0 = A.C.futur[S.dep]['HIST|1986-2005'][pv]; series.push({ n: '1986-2005 (modèles)', v: H0.moy, c: 'var(--mute)', dash: 1 });
-      if (ti > A.NY) { const F = A.C.futur[S.dep][A.key(ti)][pv]; series.push({ n: `${S.scn} ${A.tLabel(ti)}`, v: F.moy, band: [F.q10, F.q90], c: S.scn === 'RCP8.5' ? '#f08a4b' : '#e8c26a', w: 2.4 }); }
+      if (ti > A.NY) { const F = A.C.futur[S.dep][A.key(ti)][pv]; series.push({ n: `${S.scn} ${A.tLabel(ti)}`, v: F.moy, band: S.expert ? [F.q10, F.q90] : null, c: S.scn === 'RCP8.5' ? '#f08a4b' : '#e8c26a', w: 2.4 }); }
       else series[0] = { n: '1986-2005 (modèles)', v: H0.moy, band: [H0.q10, H0.q90], c: '#8ec5ea', w: 2.4 };
     }
     C.profile($('fProf'), { alts: d.alts, series, sel: S.alt, d: pv === 'temp' ? 1 : 0, unit, zero: pv !== 'temp', vline: pv === 'jours' ? S.seuil : pv === 'temp' ? 0 : null, vlab: pv === 'jours' ? S.seuil + ' j' : '0 °C', onPick: a => A.set({ alt: a }, 'profile'), anim: true });
-    $('profSrc').textContent = `${A.VARS[pv].nom} (${unit}). Source : C3S, sis-tourism-snow-indicators${isY ? ', réanalyse UERRA' : ', moyenne d\'ensemble et Q10-Q90'}.`;
+    $('profSrc').textContent = `${A.VARS[pv].nom} (${unit}). Pointillés : ${isY ? 'moyenne 1961-1990 (réanalyse) ; trait plein : ' + A.tLabel(ti) : '1986-2005'}${ti > A.NY ? ` ; trait plein : ${A.tLabel(ti)}, ${A.SCN[S.scn]}` : ''}. Source : C3S, sis-tourism-snow-indicators${isY ? ', réanalyse UERRA' : S.expert ? ', moyenne d\'ensemble et Q10-Q90' : ', moyenne des simulations'}.`;
     // trajectoire
     if (i >= 0) {
       const tv = S.var, past = A.C.passe[S.dep][tv][i], roll = past.map((_, y) => { if (y < 4 || y > past.length - 6) return null; let s = 0; for (let q = y - 4; q <= y + 5; q++) s += past[q]; return s / 10; });
-      const groups = ['RCP4.5', 'RCP8.5'].map(sc => ({ n: sc, c: sc === 'RCP8.5' ? '#f08a4b' : '#e8c26a', pts: [{ x: 1995, k: 'HIST|1986-2005', lab: '1986-2005 (modèles)' }, ...A.PER.map((p, q) => ({ x: [2030, 2050, 2090][q], k: sc + '|' + p, lab: sc + ' ' + p }))].map(p => { const F = A.C.futur[S.dep][p.k][tv]; return { ...p, v: F.moy[i], lo: F.q10[i], hi: F.q90[i], sel: ti > A.NY && p.k === A.key(ti) }; }) }));
+      const groups = ['RCP4.5', 'RCP8.5'].map(sc => ({ n: A.SCN[sc], c: sc === 'RCP8.5' ? '#f08a4b' : '#e8c26a', pts: [{ x: 1995, k: 'HIST|1986-2005', lab: '1986-2005 (modèles)' }, ...A.PER.map((p, q) => ({ x: [2030, 2050, 2090][q], k: sc + '|' + p, lab: sc + ' ' + p }))].map(p => { const F = A.C.futur[S.dep][p.k][tv]; return { ...p, v: F.moy[i], lo: S.expert ? F.q10[i] : F.moy[i], hi: S.expert ? F.q90[i] : F.moy[i], sel: ti > A.NY && p.k === A.key(ti) }; }) }));
       C.traj($('fTraj'), { years: A.YEARS, past, roll, groups, d: tv === 'temp' ? 1 : 0, unit: A.VARS[tv].unite, zero: tv !== 'temp', markYear: isY ? A.YEARS[ti] : null, anim: true,
         onPick: x => { if (x < 2016) A.set({ ti: Math.max(0, Math.min(A.NY - 1, Math.round(x) - A.YEARS[0])) }, 'traj'); else A.set({ ti: x < 2012 ? A.NY : x < 2040 ? A.NY + 1 : x < 2070 ? A.NY + 2 : A.NY + 3 }, 'traj'); } });
-      $('trajSrc').textContent = `${A.VARS[tv].nom} à ${A.nf(S.alt)} m. Gris : UERRA annuel et moyenne mobile sur 10 ans. Points : moyenne d'ensemble sur 20 ans, barres Q10-Q90. Les deux sources ne se raccordent pas directement.`;
+      $('trajSrc').textContent = `${A.VARS[tv].nom} à ${A.nf(S.alt)} m. Gris : passé reconstitué (réanalyse UERRA) saison par saison et moyenne sur 10 saisons. Points : moyennes sur 20 ans des simulations (jaune : émissions modérées, orange : fortes émissions)${S.expert ? ', barres Q10-Q90' : ''}. Les deux sources ne se raccordent pas directement.`;
     }
     U.stationBlock();
   };
@@ -230,5 +253,34 @@ window.U = (function () {
     });
   };
   U.toast = t => { const el = $('toast'); el.textContent = t; el.hidden = !t; clearTimeout(U._tt); if (t) U._tt = setTimeout(() => el.hidden = true, 4500); };
+
+  /* ---------- v5 : glossaire au survol (abbr.gl) ---------- */
+  const glTip = e => { const g = e.target.closest && e.target.closest('abbr.gl'); if (!g) return; const t = A.GL[g.dataset.g]; if (t) A.tip(e, `<b>${A.esc(t[0])}</b><br>${A.esc(t[1])}`); };
+  document.addEventListener('mouseover', glTip); document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('abbr.gl')) { const r = e.target.getBoundingClientRect(); glTip({ target: e.target, clientX: r.left, clientY: r.bottom, pageX: r.left, pageY: r.bottom }); } });
+  document.addEventListener('mouseout', e => { if (e.target.closest && e.target.closest('abbr.gl')) A.untip(); });
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('abbr.gl')) A.untip(); });
+  document.addEventListener('click', e => { const g = e.target.closest && e.target.closest('abbr.gl'); if (g && matchMedia('(hover: none)').matches) glTip(e); });
+
+  /* ---------- v5 : fiche imprimable d'un département (Imprimer > Enregistrer en PDF) ---------- */
+  U.fiche = () => {
+    const c = S.dep, d = A.byCode[c], P = E.place({ type: 'dep', code: c }), HK = E.HK, K = s => s + '|2081-2100';
+    const alts = [1200, 1500, 1800, 2100, 2400].filter(a => d.alts.includes(a));
+    const row = (v, a) => `<tr><td>${A.nf(a)} m</td><td>${E.fmtT(v, E.at(c, v, HK, a))}</td>${E.SC.map(sc => `<td>${E.fmtT(v, E.at(c, v, K(sc), a))}</td>`).join('')}</tr>`;
+    const tab = (v, t) => `<h3>${t}</h3><table><tr><th>Altitude</th><th>1986-2005</th><th>2081-2100, émissions modérées</th><th>2081-2100, fortes émissions</th></tr>${alts.map(a => row(v, a)).join('')}</table>`;
+    const se = k => { const r = E.seuil(P, 100, k); return r.alt != null ? A.nf(E.R.alt(r.alt)) + ' m' + (r.croisements > 1 ? ' (profil irrégulier)' : '') : 'non atteint'; };
+    const su = k => A.I.surfaces[c].par_seuil[100][k];
+    const st = A.G.stations.features.map(f => f.properties).filter(p => p.dep === c).sort((a, b) => a.alt_station - b.alt_station);
+    const stRow = p => { const a = E.bandOf(c, p.alt_station).alt; return `<tr><td>${A.esc(p.nom)}</td><td>${A.nf(p.alt_station)} m</td><td>${E.fmtT('jours', E.at(c, 'jours', HK, a))}</td>${E.SC.map(sc => `<td>${E.fmtT('jours', E.at(c, 'jours', K(sc), a))}</td>`).join('')}</tr>`; };
+    $('fiche').innerHTML = `<header><b>Alpes 2100</b> · fiche départementale · ${new Date().toLocaleDateString('fr-FR')}</header>
+      <h1>${A.esc(d.nom)} (${c})</h1><p class="m">Alpes du ${d.alpes} · tranches de ${A.nf(d.alts[0])} à ${A.nf(d.alts[d.alts.length - 1])} m · ${A.nf(A.I.surfaces[c].total_km2)} km²</p>
+      <div class="fk"><div><span>Altitude où la neige tient 100 jours</span><b>${se(HK)}</b> en 1986-2005<br>${se(K('RCP4.5'))} (modérées) · ${se(K('RCP8.5'))} (fortes) en 2081-2100</div>
+      <div><span>Surface où la neige tient 100 jours</span><b>${A.nf(E.R.km(su(HK).km2))} km²</b> en 1986-2005<br>${A.nf(E.R.km(su(K('RCP4.5')).km2))} km² (modérées) · ${A.nf(E.R.km(su(K('RCP8.5')).km2))} km² (fortes) en 2081-2100</div></div>
+      ${tab('jours', 'Jours de neige au sol (au moins 30 cm de neige naturelle)')}${tab('neige', 'Neige tombée de novembre à avril (mm d\'eau)')}${tab('temp', 'Température moyenne de novembre à avril')}
+      ${st.length ? `<h3>Stations du département (valeur de la tranche de leur altitude)</h3><table><tr><th>Station</th><th>Altitude</th><th>1986-2005</th><th>2081-2100, modérées</th><th>2081-2100, fortes</th></tr>${st.map(stRow).join('')}</table>` : ''}
+      <p class="src">Valeurs départementales par tranche de 100 m, moyennes sur 20 ans d'un ensemble de modèles (EURO-CORDEX ajustés ADAMONT, modèle de neige Crocus). 1986-2005 est la fin du XXᵉ siècle, pas le climat actuel. Neige naturelle seulement. 1 mm d'eau ≈ 0,8 à 1,4 cm de neige fraîche. Source : Copernicus Climate Change Service, jeu sis-tourism-snow-indicators. Atlas : ${A.esc(location.origin + location.pathname)}</p>`;
+    $('fiche').hidden = false; document.body.classList.add('printing');
+    const done = () => { document.body.classList.remove('printing'); $('fiche').hidden = true; removeEventListener('afterprint', done); };
+    addEventListener('afterprint', done); setTimeout(() => { window.print(); setTimeout(() => { if (!matchMedia('print').matches) done(); }, 500); }, 60);
+  };
   return U;
 })();

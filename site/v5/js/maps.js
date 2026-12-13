@@ -109,16 +109,18 @@ window.M = (function () {
 
   /* ---------- palettes climatiques (une par version d'état) ---------- */
   const luts = new Map(); let ver = 0;
-  const LINE = (255 << 24) | (252 << 16) | (252 << 8) | 252, HALO = (150 << 24) | (20 << 16) | (14 << 8) | 10;
+  const LINE = (255 << 24) | (252 << 16) | (252 << 8) | 252, HALO = (150 << 24) | (20 << 16) | (14 << 8) | 10, REFL = (255 << 24) | (255 << 16) | (196 << 8) | 110;
   function buildLut(st) {
-    const sc = A.scale(st.var, st.rep), lut = new Uint32Array(8 * 64), above = new Uint8Array(8 * 64);
+    const sc = A.scale(st.var, st.rep), lut = new Uint32Array(8 * 64), above = new Uint8Array(8 * 64), refAb = new Uint8Array(8 * 64), withRef = st.ti > A.NY;
     // v4 : plus de voile hors zone d'étude (il dessinait un rectangle au bord des tuiles de calcul)
     A.DEPS.forEach(d => d.alts.forEach((alt, i) => {
       const b = alt / 100, v = A.val(d.code, st.var, st.ti, i, st.rep, st.scn, st.stat), c = A.rgb(sc, v);
       if (c) lut[d.idx * 64 + b] = (A.alpha(sc, v) << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
       const j = A.raw(d.code, 'jours', st.ti, i, st.scn, st.stat); above[d.idx * 64 + b] = j != null && j >= st.seuil ? 2 : 1;
+      if (withRef) { const r = A.raw(d.code, 'jours', A.NY, i, st.scn, 'moy'); refAb[d.idx * 64 + b] = r != null && r >= st.seuil ? 2 : 1; }
     }));
-    return { lut, above, iso: !!(st.layers.seuil) };
+    // v5 : pour une période future, seconde isoligne (bleue) à la position du même seuil en 1986-2005, pour voir la remontée
+    return { lut, above, iso: !!(st.layers.seuil), ref: withRef ? refAb : null };
   }
   // nouvel état climatique -> nouvelle palette, puis rechargement en fondu de la couche climatique de la vue
   M.compose = (st, view) => {
@@ -133,16 +135,18 @@ window.M = (function () {
       for (let i = 0; i < idx.length; i++) u[i] = lut[idx[i]];
       if (P.iso) {
         // isoligne du seuil : trait clair de 2 px bordé d'un liseré sombre, lisible sur la neige comme sur la forêt
-        const L = new Uint8Array(TS * TS);
-        for (let yy = 0; yy < TS - 1; yy++) for (let xx = 0, i = yy * TS; xx < TS - 1; xx++, i++) {
-          const a = ab[idx[i]]; if (!a) continue;
-          const r = ab[idx[i + 1]], dn = ab[idx[i + TS]];
-          if (r && r !== a) { L[i] = 1; L[i + 1] = 1; }
-          if (dn && dn !== a) { L[i] = 1; L[i + TS] = 1; }
-        }
+        const edges = t => { const L = new Uint8Array(TS * TS);
+          for (let yy = 0; yy < TS - 1; yy++) for (let xx = 0, i = yy * TS; xx < TS - 1; xx++, i++) {
+            const a = t[idx[i]]; if (!a) continue;
+            const r = t[idx[i + 1]], dn = t[idx[i + TS]];
+            if (r && r !== a) { L[i] = 1; L[i + 1] = 1; }
+            if (dn && dn !== a) { L[i] = 1; L[i + TS] = 1; }
+          } return L; };
+        const L = edges(ab), R = P.ref ? edges(P.ref) : null;
         for (let yy = 1; yy < TS - 1; yy++) for (let xx = 1, i = yy * TS + 1; xx < TS - 1; xx++, i++) {
           if (L[i]) { u[i] = LINE; continue; }
-          if (L[i - 1] | L[i + 1] | L[i - TS] | L[i + TS]) u[i] = HALO;
+          if (R && R[i]) { u[i] = REFL; continue; }
+          if (L[i - 1] | L[i + 1] | L[i - TS] | L[i + TS] | (R ? R[i - 1] | R[i + 1] | R[i - TS] | R[i + TS] : 0)) u[i] = HALO;
         }
       }
     }
