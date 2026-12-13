@@ -18,7 +18,7 @@ Projet tutoré de master, Université Côte d'Azur.
 
 ## Versions
 
-- `v3` (étiquette git) : version MapLibre 5 publiée comme artefact Claude le 11 décembre 2026. Référence de non-régression.
+- `v3` (branche d'archive `v3`, à ne jamais modifier ; étiquette git locale du même nom) : version MapLibre 5 publiée comme artefact Claude le 11 décembre 2026. Référence de non-régression.
 - `v4` : en cours, voir `docs/LOTS.md`.
 
 ## Lancer en local

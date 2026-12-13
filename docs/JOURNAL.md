@@ -5,6 +5,8 @@
 - Étiquette git `v3` sur cet état.
 - Ajout du déploiement GitHub Pages (`.github/workflows/pages.yml`) qui publie `site/` tel quel.
 - Rien n'a été modifié dans le site lui-même.
+- Publié sur https://github.com/mattminato2003-bot/alpes-2100 ; déploiement Pages réussi : https://mattminato2003-bot.github.io/alpes-2100/
+- Les étiquettes ne passent pas par le proxy de Claude : la v3 est archivée dans la branche `v3` (à ne jamais modifier).
 
 ## 2026-12-11 — v3
 - MapLibre GL JS 5.24.1, relief Copernicus GLO-30 (≈27 m/px au zoom 11), mosaïque Sentinel-2 L2A d'été 2022-2025, drapé climat côté client, 7 espaces.
