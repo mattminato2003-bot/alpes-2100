@@ -110,34 +110,58 @@ window.M = (function () {
   /* ---------- palettes climatiques (une par version d'état) ---------- */
   const luts = new Map(); let ver = 0; M.pend = {}; M.done = {};
   const LINE = (255 << 24) | (252 << 16) | (252 << 8) | 252, HALO = (150 << 24) | (20 << 16) | (14 << 8) | 10, REFL = (255 << 24) | (255 << 16) | (196 << 8) | 110;
-  // v6 : hachures orange vif sur les tranches qui atteignaient le seuil à la référence et ne l'atteignent plus
-  const LOST = (235 << 24) | (40 << 16) | (110 << 8) | 245;
+  // v6.1 : hachures blanches fines (1 px) doublées d'un liseré sombre, lisibles sur la neige comme sur la couleur
+  const HW = (205 << 24) | (255 << 16) | (255 << 8) | 255, HD = (120 << 24) | (26 << 16) | (18 << 8) | 12;
   // valeur affichée par une tranche, pour un état simple ou une carte de différence (B − A, même variable)
   M.cell = (st, code, i) => {
     if (st.diff) { const [a, b] = st.diff, va = A.raw(code, st.var, a.ti, i, a.scn, a.stat, a.lisse), vb = A.raw(code, st.var, b.ti, i, b.scn, b.stat, b.lisse); return va == null || vb == null ? null : vb - va; }
     return A.val(code, st.var, st.ti, i, st.rep, st.scn, st.stat, st.lisse);
   };
   M.scaleOf = st => st.diff ? A.scale(st.var, 'delta') : A.scale(st.var, st.rep);
+  /* v6.1 : lignes de seuil et hachures d'une carte, décidées en un seul endroit (carte et légende s'y réfèrent)
+     - carte simple : ligne blanche = seuil de la période affichée ; ligne bleue = même seuil à la référence implicite
+       (1961-1991 pour la réanalyse, 1986-2005 pour les simulations) ; hachures = seuil perdu depuis cette référence,
+       seulement pour une moyenne climatique (pas pour une saison isolée, dominée par la variabilité)
+     - rideau : la carte de gauche n'a que sa ligne blanche ; sur celle de droite, la ligne bleue et les hachures
+       se rapportent à la carte de gauche, c'est-à-dire à la situation réellement comparée
+     - carte de différence : hachures = seuil atteint à gauche et plus à droite
+     Rien n'est tracé si la variable n'est pas « jours » des deux côtés, ni entre réanalyse et simulations. */
+  const fam = ti => A.isU(ti) ? 'u' : 'm';
+  M.lines = st => {
+    const out = { iso: false, cur: null, ref: null, lost: false, why: '' };
+    if (st.var !== 'jours') return out;
+    const on = st.layers.perte !== false;
+    if (st.diff) {
+      const [a, b] = st.diff; out.cur = b; out.ref = a; out.lost = on; return out;
+    }
+    out.iso = !!st.layers.seuil; out.cur = st;
+    if (st.side === 'A') return out;
+    if (st.side === 'B') {
+      const a = st.cmpA; if (!a || a.var !== 'jours') { out.why = 'la carte de gauche ne montre pas les jours de neige'; return out; }
+      if (fam(a.ti) !== fam(st.ti)) { out.why = 'réanalyse et simulations ne se comparent pas tranche à tranche'; return out; }
+      if (a.ti === st.ti && (a.scn === st.scn || !A.isFut(st.ti)) && (a.stat || 'moy') === (st.stat || 'moy')) return out;
+      out.ref = { ti: a.ti, scn: a.scn, stat: a.stat || 'moy', lisse: false }; out.lost = on; return out;
+    }
+    if (st.ti === A.NY || st.ti === A.NY + 4) return out;
+    out.ref = { ti: A.refTi(st.ti), scn: st.scn, stat: 'moy', lisse: false };
+    out.lost = on && !A.isSeason(st.ti);
+    return out;
+  };
   function buildLut(st) {
     const sc = M.scaleOf(st), lut = new Uint32Array(8 * 64), above = new Uint8Array(8 * 64), refAb = new Uint8Array(8 * 64);
-    // isoligne du seuil : seulement quand la carte montre des jours de neige au sol (le seuil est un nombre de jours)
-    const iso = !!st.layers.seuil && st.var === 'jours' && !st.diff;
-    // état de référence de l'isoligne bleue : 1961-1991 pour la réanalyse, 1986-2005 pour les simulations, ou la carte A d'une différence
-    const R = st.diff ? st.diff[0] : { ti: A.refTi(st.ti), scn: st.scn, stat: 'moy', lisse: false }, withRef = st.diff ? st.var === 'jours' : iso && st.ti !== A.NY && st.ti !== A.NY + 4;
-    const T = st.diff ? null : st, lisse = st.lisse;
+    const Ln = M.lines(st), cur = Ln.cur, R = Ln.ref;
     A.DEPS.forEach(d => d.alts.forEach((alt, i) => {
       const b = alt / 100, v = M.cell(st, d.code, i), c = A.rgb(sc, v);
       if (c) lut[d.idx * 64 + b] = (A.alpha(sc, v) << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
-      const S1 = st.diff ? st.diff[1] : T, j = A.raw(d.code, 'jours', S1.ti, i, S1.scn, S1.stat, st.diff ? S1.lisse : lisse); above[d.idx * 64 + b] = j != null && j >= st.seuil ? 2 : 1;
-      if (withRef) { const r = A.raw(d.code, 'jours', R.ti, i, R.scn, R.stat || 'moy', R.lisse); refAb[d.idx * 64 + b] = r != null && r >= st.seuil ? 2 : 1; }
+      if (cur) { const j = A.raw(d.code, 'jours', cur.ti, i, cur.scn, cur.stat, st.diff ? false : cur.lisse); above[d.idx * 64 + b] = j != null && j >= st.seuil ? 2 : 1; }
+      if (R) { const r = A.raw(d.code, 'jours', R.ti, i, R.scn, R.stat || 'moy', false); refAb[d.idx * 64 + b] = r != null && r >= st.seuil ? 2 : 1; }
     }));
-    // seconde isoligne (bleue) à la position du même seuil à la référence ; hachures là où le seuil est perdu
-    const perte = withRef && st.layers.perte !== false && (iso || st.diff);
-    return { lut, above, iso, ref: withRef && iso ? refAb : null, lost: perte ? refAb : null };
+    return { lut, above, iso: Ln.iso, ref: Ln.iso && R ? refAb : null, lost: Ln.lost && R ? refAb : null };
   }
   // nouvel état climatique -> nouvelle palette, puis rechargement en fondu de la couche climatique de la vue
   // v6 : on garde 48 versions et jamais celles qu'une vue affiche ou attend (des changements rapides vidaient des tuiles)
   M.inUse = new Set();
+  M.lutOf = v => luts.get(v); // lecture seule, pour les tests de cohérence
   M.compose = (st, view) => {
     const v = ++ver; luts.set(v, buildLut(st));
     for (const k of luts.keys()) { if (luts.size <= 48) break; if (!M.inUse.has(k)) luts.delete(k); }
@@ -150,7 +174,7 @@ window.M = (function () {
     if (idx && P) {
       const u = new Uint32Array(img.data.buffer), lut = P.lut, ab = P.above;
       for (let i = 0; i < idx.length; i++) u[i] = lut[idx[i]];
-      if (P.lost && !P.iso) { const lo = P.lost; for (let yy = 0; yy < TS; yy++) for (let xx = 0, i = yy * TS; xx < TS; xx++, i++) if (lo[idx[i]] === 2 && ab[idx[i]] === 1 && ((xx + yy) & 7) < 2) u[i] = LOST; }
+      if (P.lost) { const lo = P.lost; for (let yy = 0; yy < TS; yy++) for (let xx = 0, i = yy * TS; xx < TS; xx++, i++) { const k = idx[i]; if (lo[k] === 2 && ab[k] === 1) { const m = (xx + yy) % 9; if (m === 0) u[i] = HW; else if (m === 1) u[i] = HD; } } }
       if (P.iso) {
         // isoligne du seuil : trait clair de 2 px bordé d'un liseré sombre, lisible sur la neige comme sur la forêt
         const edges = t => { const L = new Uint8Array(TS * TS);
@@ -161,7 +185,6 @@ window.M = (function () {
             if (dn && dn !== a) { L[i] = 1; L[i + TS] = 1; }
           } return L; };
         const L = edges(ab), R = P.ref ? edges(P.ref) : null;
-        if (P.lost) { const lo = P.lost; for (let yy = 0; yy < TS; yy++) for (let xx = 0, i = yy * TS; xx < TS; xx++, i++) if (lo[idx[i]] === 2 && ab[idx[i]] === 1 && ((xx + yy) & 7) < 3) u[i] = LOST; }
         for (let yy = 1; yy < TS - 1; yy++) for (let xx = 1, i = yy * TS + 1; xx < TS - 1; xx++, i++) {
           if (L[i]) { u[i] = LINE; continue; }
           if (R && R[i]) { u[i] = REFL; continue; }
@@ -441,8 +464,9 @@ window.M = (function () {
       vis('hs', st.layers.relief); ['img', 'img-hi', 'ign', 'ch'].forEach(id => map.getLayer(id) && vis(id, st.layers.img !== false));
       // v6 : image satellite atténuée sous les données (désaturée, blancs abaissés) pour que la neige d'été des
       // glaciers ne se confonde pas avec la légende ; l'image d'origine revient dès que les données sont masquées
-      const att = st.layers.data && st.layers.attenue !== false;
-      ['img', 'img-hi', 'ign', 'ch'].forEach(id => { if (!map.getLayer(id)) return; map.setPaintProperty(id, 'raster-saturation', att ? -.5 : id === 'ign' ? -.06 : id === 'ch' ? -.04 : .04); map.setPaintProperty(id, 'raster-brightness-max', att ? .8 : 1); });
+      // v6.1 : l'atténuation suit le curseur d'opacité (pleine à 72 % et au-delà, nulle à 0 %) : à 0 %, paysage d'origine intégral
+      const k = st.layers.data && st.layers.attenue !== false ? Math.max(0, Math.min(1, (st.op ?? .72) / .72)) : 0;
+      ['img', 'img-hi', 'ign', 'ch'].forEach(id => { if (!map.getLayer(id)) return; const base = id === 'ign' ? -.06 : id === 'ch' ? -.04 : .04; map.setPaintProperty(id, 'raster-saturation', base + (-.5 - base) * k); map.setPaintProperty(id, 'raster-brightness-max', 1 - .2 * k); });
       const sel = ['==', ['get', 'code'], st.dep];
       map.setPaintProperty('deps', 'line-width', Z(7, ['case', sel, 2.6, 1], 12, ['case', sel, 4, 2]));
       map.setPaintProperty('deps', 'line-color', ['case', ['==', ['get', 'code'], st.dep], '#ffffff', 'rgba(255,255,255,.72)']);

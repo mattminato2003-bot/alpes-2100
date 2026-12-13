@@ -705,3 +705,35 @@ body.asking .donnees .lh .lctx{display:none}
 body.asking .time .tscn,body.asking .tl .zl,body.asking .tl .brk{display:none}
 body.asking .tval{min-width:112px}
 body.asking .tl .ticks span{font-size:9.5px;letter-spacing:-.2px}
+/* v6.1 : légende — hachures blanches, repères géographiques dépliables, surfaces */
+.lgl.h{border-top:0;height:10px;width:16px;box-shadow:none;background:repeating-linear-gradient(135deg,rgba(255,255,255,.85) 0 1px,rgba(12,18,26,.5) 1px 2px,rgba(120,120,120,.35) 2px 6px);vertical-align:-1px;border-radius:2px}
+.lgl.w2{border-top:2px solid rgba(255,255,255,.85)}
+.lgl.g{border-top:1px solid rgba(255,255,255,.4);box-shadow:none}
+.lgl.d{border-top:2px dashed rgba(255,255,255,.75);box-shadow:none}
+.lgl.r{border-top:2px solid rgba(150,200,235,.85);box-shadow:none}
+.lgl.y{border-top:2px solid #ffd166}
+.legend .ld{display:inline-block;margin-right:6px;vertical-align:0}
+.legend .ld.st{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);border:1.5px solid #fff;margin-left:2px}
+.legend .ld.v{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.45);margin-left:4px;margin-right:9px}
+.legend .ld.p{font-style:normal;font-size:9px;color:#f3e9da;width:16px;text-align:center;margin-right:4px}
+.legend details.geo{margin-top:6px}
+.legend details.geo summary{cursor:pointer;color:var(--acc);font-size:12px;list-style:none}
+.legend details.geo summary::-webkit-details-marker{display:none}
+.legend details.geo summary::before{content:"▸ ";}.legend details.geo[open] summary::before{content:"▾ ";}
+.legend .lg2.sides .lh{margin-top:6px}
+.legend .lg2 .m{color:var(--mute);font-size:11px}
+.legend .lsurf{margin:6px 0 0;font-size:11.5px;line-height:1.4}
+.legend .lsurf b{color:#fff}
+.legend .lg2 i.lgl{width:16px;height:0;border-radius:0}
+.legend .lg2 i.lgl.h{height:10px;border-radius:2px}
+.legend .lg2 i.ld.st{width:9px;height:9px;border-radius:2px}
+.legend .lg2 i.ld.v{width:6px;height:6px;border-radius:50%}
+.legend .lg2 i.ld.p{width:16px;height:auto;border-radius:0;vertical-align:0}
+.legend .lg2{flex-direction:column;align-items:flex-start}
+.cmpctl .ksurf{margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.cmpctl .ksurf .kn{font:700 18px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.cmpctl .ksurf .kn em{font-style:normal;color:#ffb27a;margin-left:6px}
+.cmpctl .ksurf p{margin:3px 0 0;font-size:11.5px;color:var(--mute);line-height:1.4}
+.legend .lsurf b{display:inline}
+body:not([data-mode=comparer]) .legend{max-height:calc(100vh - 470px);overflow-y:auto}
+@media(min-height:900px){body:not([data-mode=comparer]) .legend{max-height:calc(100vh - 430px)}}

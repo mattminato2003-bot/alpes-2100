@@ -92,37 +92,67 @@ window.U = (function () {
   const ends = (sc, rep) => `<div class="ends"><span>${rep === 'abs' ? A.nf(sc.d[0]) : A.sg(sc.d[0])}</span>${sc.mid != null ? `<span>${A.nf(sc.mid)}</span>` : ''}<span>${rep === 'abs' ? A.nf(sc.d[1]) : A.sg(sc.d[1])} ${A.esc(sc.u)}</span></div>`;
   const quoi = st => st.diff ? `${A.tLabel(st.diff[1].ti, false)}${A.isFut(st.diff[1].ti) ? ' · ' + A.SCNC[st.diff[1].scn] : ''} moins ${A.tLabel(st.diff[0].ti, false)}${A.isFut(st.diff[0].ti) ? ' · ' + A.SCNC[st.diff[0].scn] : ''}`
     : `${A.tLabel(st.ti, st.lisse && A.isSeason(st.ti) && st.ti >= 9)}${A.isFut(st.ti) ? ' · ' + A.SCN[st.scn] : ''}${A.isFut(st.ti) && A.S.expert && st.stat !== 'moy' ? ' · ' + A.STAT[st.stat] : ''}`;
-  U.legBlock = (st, head) => {
+  // v6.1 : nom complet d'une situation (période, et scénario pour le futur)
+  const sitLab = x => `${A.tLabel(x.ti, !!x.lisse && A.isSeason(x.ti) && x.ti >= 9)}${A.isFut(x.ti) ? ' ' + A.SCNC[x.scn] : ''}`;
+  // lignes et hachures d'une carte, décrites à partir de la même règle que le dessin (M.lines)
+  const lineItems = st => {
+    const Ln = M.lines(st), T = st.seuil, out = [];
+    if (Ln.iso && Ln.cur) out.push(`<span><i class="lgl w"></i>limite des ${T} j, ${A.esc(sitLab(Ln.cur))}</span>`);
+    if (Ln.iso && Ln.ref) out.push(`<span><i class="lgl b"></i>limite des ${T} j, ${A.esc(sitLab(Ln.ref))}</span>`);
+    if (Ln.lost && Ln.ref) out.push(`<span><i class="lgl h"></i>${T} j atteints en ${A.esc(sitLab(Ln.ref))}, plus en ${A.esc(sitLab(Ln.cur))}</span>`);
+    if (Ln.why) out.push(`<span class="m">Pas de comparaison de seuil : ${A.esc(Ln.why)}.</span>`);
+    return out.join('');
+  };
+  // v6.1 : surface au-dessus du seuil, avec période, scénario, seuil et méthode
+  const surfLine = (st, ref) => {
+    if (st.var !== 'jours' || st.diff) return '';
+    const s = A.surfSeuil(st), r = ref ? A.surfSeuil({ ...st, ...ref }) : null;
+    return `<p class="lsurf"><b>${A.nf(s.km2)} km²</b> tiennent au moins ${st.seuil} j en ${A.esc(sitLab(st))}${r ? `, contre ${A.nf(r.km2)} km² en ${A.esc(sitLab(ref))}` : ''} <span class="m">(six départements, pixels du MNT de 90 m)</span>.</p>`;
+  };
+  U.legBlock = (st, head, opt = {}) => {
     const sc = M.scaleOf(st), rep = st.diff ? 'delta' : st.rep;
     const ref = st.diff ? '' : rep === 'abs' ? '' : ` (par rapport à ${A.refLabel(st.ti)})`;
     const titre = st.diff ? `Différence de ${A.VARS[st.var].nom.toLowerCase()}` : sc.t;
-    const jours = st.var === 'jours' && A.S.layers.seuil;
-    const iso = st.diff ? (st.var === 'jours' && A.S.layers.perte !== false ? `<span><i class="lgl h"></i>atteignait ${st.seuil} j à gauche, plus à droite</span>` : '')
-      : jours ? `<span><i class="lgl w"></i>${st.seuil} jours, ${A.esc(A.tLabel(st.ti, st.lisse && A.isSeason(st.ti) && st.ti >= 9))}</span>${st.ti !== A.NY && st.ti !== A.NY + 4 ? `<span><i class="lgl b"></i>${st.seuil} jours, ${A.esc(A.tLabel(A.refTi(st.ti), false))}</span>${A.S.layers.perte !== false ? `<span><i class="lgl h"></i>seuil perdu depuis ${A.esc(A.tLabel(A.refTi(st.ti), false))}</span>` : ''}` : ''}` : '';
+    const li = opt.noLines ? '' : lineItems(st);
     return `<div class="lgb">${head ? `<p class="lh">${A.esc(head)}</p>` : ''}<p class="lq">${A.esc(quoi(st))}</p><b>${A.esc(titre)}${A.esc(ref)}</b><div class="bar" style="background:${A.grad(sc)}"></div>${ends(sc, rep)}
       <p class="lscale">Échelle fixe${rep === 'abs' ? '' : ', centrée sur zéro'} ; au-delà, couleur de l'extrémité.</p>
-      ${st.var === 'neige' && rep === 'abs' ? `<p class="lq m">${A.esc(A.cmTxt(sc.d[1]))} pour ${A.nf(sc.d[1])} mm</p>` : ''}${iso ? `<div class="lg2">${iso}</div>` : ''}</div>`;
+      ${st.var === 'neige' && rep === 'abs' ? `<p class="lq m">${A.esc(A.cmTxt(sc.d[1]))} pour ${A.nf(sc.d[1])} mm</p>` : ''}${li ? `<div class="lg2">${li}</div>` : ''}</div>`;
+  };
+  // repères géographiques : seulement ceux qui sont affichés, dans une section dépliable
+  let geoOpen = false;
+  const geoItems = () => {
+    const L = A.S.layers, it = [];
+    if (L.stations) it.push(`<span><i class="ld st" style="background:#f08a4b"></i>station basse (moins de 1 200 m)</span><span><i class="ld st" style="background:#e8c26a"></i>station moyenne (1 200 à 1 799 m)</span><span><i class="ld st" style="background:#8ec5ea"></i>station haute (1 800 m et plus)</span>`);
+    if (L.deps) it.push(`<span><i class="lgl w2"></i>limite de département (épaisse : département choisi)</span><span><i class="lgl g"></i>départements voisins</span>`);
+    if (L.frontieres) it.push(`<span><i class="lgl d"></i>frontière nationale</span>`);
+    if (L.hydro) it.push(`<span><i class="lgl r"></i>rivière ou lac</span>`);
+    if (L.villes) it.push(`<span><i class="ld v"></i>ville</span>`);
+    if (L.sommets) it.push(`<span><i class="ld p">▲</i>sommet</span>`);
+    if (A.S.cut) it.push(`<span><i class="lgl y"></i>tracé de la coupe topographique</span>`);
+    return it.length ? `<details class="geo" ${geoOpen ? 'open' : ''}><summary>Repères de la carte</summary><div class="lg2">${it.join('')}</div></details>` : '';
   };
   U.legend = () => {
     const S0 = A.S, c = S0.mode === 'comparer' && S0.cmp;
     let h;
-    if (!c) h = U.legBlock(S0);
-    else if (c.vue === 'diff') h = U.legBlock({ ...S0, var: c.A.var, diff: [c.A, c.B] }, 'Carte de différence : droite − gauche');
+    if (!c) h = U.legBlock(S0) + surfLine(S0, M.lines(S0).ref);
+    else if (c.vue === 'diff') { const st = { ...S0, var: c.A.var, diff: [c.A, c.B] }; h = U.legBlock(st, 'Carte de différence : droite − gauche'); }
     else {
-      const a = { ...S0, ...c.A }, b = { ...S0, ...c.B }, same = a.var === b.var && (a.rep === b.rep);
-      h = same ? U.legBlock(a, 'Échelle commune aux deux cartes') : `<p class="lwarn">Deux échelles différentes : comparer les couleurs n'a pas de sens.</p><div class="lg-two">${U.legBlock(a, 'Carte de gauche')}${U.legBlock(b, 'Carte de droite')}</div>`;
+      const a = { ...S0, ...c.A, side: 'A' }, b = { ...S0, ...c.B, side: 'B', cmpA: { ...S0, ...c.A } }, same = a.var === b.var && a.rep === b.rep;
+      const both = (lia, lib) => (lia || lib) ? `<div class="lg2 sides">${lia ? `<p class="lh">Carte de gauche</p>${lia}` : ''}${lib ? `<p class="lh">Carte de droite</p>${lib}` : ''}</div>` : '';
+      h = same ? U.legBlock(a, 'Échelle commune aux deux cartes', { noLines: true }) + both(lineItems(a), lineItems(b))
+        : `<p class="lwarn">Deux échelles différentes : comparer les couleurs n'a pas de sens.</p><div class="lg-two">${U.legBlock(a, 'Carte de gauche')}${U.legBlock(b, 'Carte de droite')}</div>`;
     }
     const ti = c ? c.A.ti : S0.ti;
     $('legend').classList.toggle('two', !!(c && c.vue !== 'diff' && !(c.A.var === c.B.var && c.A.rep === c.B.rep)));
-    $('legend').innerHTML = h + `<div class="lg2"><span><i style="background:#f08a4b;border-radius:2px;transform:rotate(45deg)"></i>Station basse</span><span><i style="background:#e8c26a;border-radius:2px;transform:rotate(45deg)"></i>moyenne</span><span><i style="background:#8ec5ea;border-radius:2px;transform:rotate(45deg)"></i>haute</span></div>
-      <details class="warn"><summary>Comment lire cette carte</summary>${c && c.vue === 'diff' ? 'Chaque tranche montre la valeur de droite moins celle de gauche, pour la même variable et la même source. ' : ''}${A.esc(A.tSub(ti))}. Chaque point du relief reçoit la valeur de sa ${A.gl('tranche', 'tranche de 100 m')} dans son département : ce n'est ni une mesure locale ni une image de la neige à une date. Le relief affiché (modèles nationaux 1 à 10 m) est plus fin que les données climatiques. Sous les données, l'image satellite est atténuée (désaturée) pour que les glaciers d'été ne se confondent pas avec la légende.</details>`;
+    $('legend').innerHTML = h + geoItems() + `<details class="warn"><summary>Comment lire cette carte</summary>${c && c.vue === 'diff' ? 'Chaque tranche montre la valeur de droite moins celle de gauche, pour la même variable et la même source. ' : ''}${A.esc(A.tSub(ti))}. Chaque point du relief reçoit la valeur de sa ${A.gl('tranche', 'tranche de 100 m')} dans son département : ce n'est ni une mesure locale ni une image de la neige à une date. Le relief affiché (modèles nationaux 1 à 10 m) est plus fin que les données climatiques. Les hachures n'apparaissent que pour des moyennes climatiques ou entre les deux situations comparées ; elles se désactivent dans Couches. Les surfaces additionnent les pixels du MNT Copernicus (90 m) dont la tranche atteint le seuil : un ordre de grandeur, pas une cartographie locale. Sous les données, l'image satellite est atténuée (désaturée) pour que les glaciers d'été ne se confondent pas avec la légende ; elle retrouve ses couleurs quand l'opacité des données descend à 0 %.</details>`;
+    const g = $('legend').querySelector('details.geo'); if (g) g.ontoggle = () => { geoOpen = g.open; if (g.open) g.scrollIntoView({ block: 'nearest' }); };
   };
   // v6 : anime la remontée du seuil ; chaque étape attend que la carte soit à jour
   U.animSeuil = async () => {
     U.stop(); const tok = U._tok = (U._tok || 0) + 1;
     const L = { ...A.S.layers, seuil: true, data: true };
     A.set({ var: 'jours', rep: 'abs', seuil: 100, ti: A.NY, layers: L }, 'anim');
-    U.toast(`Seuil des 100 jours : 1986-2005, puis ${A.PER.join(', ')} (${A.SCN[A.S.scn]}). Ligne blanche : période affichée ; bleue : 1986-2005 ; hachures : seuil perdu.`);
+    U.toast(`Seuil des 100 jours : 1986-2005, puis ${A.PER.join(', ')} (${A.SCN[A.S.scn]}). Ligne blanche : période affichée ; bleue : 1986-2005 ; hachures blanches : surfaces qui perdent les 100 jours.`);
     await U.settled(); await U.sleep(1800); if (tok !== U._tok) return;
     for (let t = A.NY + 1; t <= A.NY + 3; t++) { A.set({ ti: t }, 'anim'); await U.settled(); await U.sleep(2000); if (tok !== U._tok) return; }
   };
