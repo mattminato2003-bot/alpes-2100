@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 2026-12-13 — Immersion Chamonix (site/immersion/)
+- Nouvel espace autonome, demandé par l'utilisateur : CesiumJS 1.148.1 + Google Photorealistic 3D Tiles via Cesium ion (jeton public restreint, offre gratuite), Chamonix seule avant toute généralisation.
+- Neige illustrée par un nuanceur sur le maillage Google, d'après les jours de neige au sol de la Haute-Savoie par tranche de 100 m ; frise réanalyse / simulations, scénarios, rideau de comparaison, panneau des chiffres, 8 points de vue, marche, mode cinéma. Détails : `docs/IMMERSION.md`.
+- Aucune version existante modifiée.
+
 ## 2026-12-13 — v4 : explorateur 3D abouti (lots 2 et 3 réunis)
 - Demande de l'utilisateur après le prototype : plus de comparatif, une version aboutie avec direction artistique, carte blanche technique et artistique sans dépense, MapLibre privilégié, 7 espaces et toutes les fonctions conservés.
 - Nouveau site `site/v4/` (la v3 à la racine n'est pas modifiée) : MapLibre GL JS 6.22.0 chargé en module (`js/boot.mjs`), scripts de la v3 repris et adaptés.

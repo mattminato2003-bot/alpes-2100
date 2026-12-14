@@ -2,6 +2,7 @@
 
 | Date | Décision | Raison |
 | --- | --- | --- |
+| 2026-12-13 | Immersion : Google 3D Tiles via Cesium ion, neige par nuanceur sur le maillage | Réalisme demandé par l'utilisateur, sans carte bancaire Google ; la neige reste une illustration des moyennes départementales par tranche |
 | 2026-12-13 | v4 livrée directement avec MapLibre 6 (plus de comparatif) | Choix de l'utilisateur après test : MapLibre le plus fluide chez lui ; carte blanche technique et artistique |
 | 2026-12-13 | Relief affiché Mapterhorn (zoom ≤ 14), relief de calcul GLO-30 inchangé | Netteté du relief sans changer la donnée climatique, qui reste départementale par tranche de 100 m |
 | 2026-12-13 | Mosaïque Sentinel-2 propre à la v4 sur l'arc alpin entier, lue dans les aperçus des COG | Continuité sans bord ; 3 min de calcul au lieu de télécharger les images à 10 m |
