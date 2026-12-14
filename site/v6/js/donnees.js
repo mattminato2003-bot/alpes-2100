@@ -43,7 +43,7 @@ window.D = (function () {
   const codesOf = l => l === 'Alpes' ? A.DEPS.map(d => d.code) : l === 'Nord' || l === 'Sud' ? A.DEPS.filter(d => d.alpes === l).map(d => d.code) : [l];
   const isDep = l => !!A.byCode[l];
   const nomOf = l => l === 'Alpes' ? 'Alpes françaises (6 départements)' : l === 'Nord' ? 'Alpes du Nord' : l === 'Sud' ? 'Alpes du Sud' : A.byCode[l].nom;
-  const dans = l => l === 'Alpes' ? 'dans les Alpes françaises' : l === 'Nord' || l === 'Sud' ? 'dans les ' + nomOf(l) : E.dans({ type: 'dep', code: l });
+  const dans = l => l === 'Alpes' ? 'dans les Alpes françaises' : l === 'Nord' || l === 'Sud' ? 'dans les ' + nomOf(l) : E.dans({ type: 'dep', code: l, nom: A.byCode[l].nom });
   const place = l => l === 'Alpes' ? E.place({ type: 'all' }) : l === 'Nord' || l === 'Sud' ? E.place({ type: 'region', g: l }) : E.place({ type: 'dep', code: l });
   const altsOf = l => isDep(l) ? A.byCode[l].alts : A.I.regional.alts;
   // série de la réanalyse à une altitude : pour une région, moyenne des départements pondérée par la surface de la tranche
