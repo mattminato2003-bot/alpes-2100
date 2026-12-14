@@ -19,12 +19,13 @@ Projet tutoré de master, Université Côte d'Azur.
 ## Versions
 
 - `v3` (branche d'archive `v3`, à ne jamais modifier ; étiquette git locale du même nom) : version MapLibre 5 publiée comme artefact Claude le 11 décembre 2026. Référence de non-régression.
-- `v4` : en cours, voir `docs/LOTS.md`.
+- `v4`, `v5` : étapes intermédiaires, gelées (`site/v4/`, `site/v5/`).
+- `v6` : version finale (`site/v6/`), avec l'espace Immersion 3D (`site/immersion/`). L'adresse racine du site redirige vers `v6/` ; l'ancienne page racine (v3) reste accessible à `v3.html`.
 
 ## Lancer en local
 
 Servir `site/` avec n'importe quel serveur statique, par exemple `python3 -m http.server -d site 8000`,
-puis ouvrir http://localhost:8000. WebGL 2 est nécessaire.
+puis ouvrir http://localhost:8000 (redirige vers la v6). WebGL 2 est nécessaire.
 
 ## Règle de rigueur
 
