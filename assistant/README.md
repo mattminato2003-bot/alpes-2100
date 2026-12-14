@@ -1,7 +1,7 @@
 # Assistant de l'espace « Questions » : relais Cloudflare (facultatif)
 
 Sans ce relais, l'espace Questions fonctionne déjà : le site comprend les questions courantes et calcule chaque réponse
-dans le navigateur (`site/v5/js/parser.js` et `site/v5/js/engine.js`), sans IA, sans compte et sans coût.
+dans le navigateur (`site/v6/js/parser.js` et `site/v6/js/engine.js`), sans IA, sans compte et sans coût.
 
 Le relais ajoute un modèle de langage (Workers AI, modèle Mistral Small 3.1 par défaut) qui :
 
@@ -29,7 +29,15 @@ n'est pas souscrite. Pour plus de questions par jour sans payer, mettre `MODEL =
 5. (Facultatif) **Settings** > **Variables and Secrets** : `ALLOWED_ORIGIN` = `https://mattminato2003-bot.github.io`
    (valeur par défaut déjà prévue dans le code), `MODEL` pour changer de modèle.
 6. Copier l'adresse du Worker (du type `https://alpes2100-assistant.<sous-domaine>.workers.dev`).
-7. La coller dans `site/v5/js/config.js`, champ `assistant`, puis publier le site.
+7. La coller dans `site/v6/js/config.js` (et `site/v5/js/config.js`), champ `assistant`, puis publier le site.
+
+Adresse en service : `https://alpes-2100-assistant.mattxx03yt.workers.dev` (déjà renseignée).
+
+## Mise à jour du code du relais
+
+Quand `worker.js` change dans le dépôt (par exemple l'intention `exposition` pour les questions sur les versants nord / sud),
+recoller son contenu dans **Edit code** puis **Deploy**. Ce n'est pas bloquant : si le relais déployé est plus ancien,
+le site garde sa propre lecture pour les questions qu'il sait mieux classer (versants).
 
 ## Déploiement en ligne de commande
 

@@ -39,6 +39,11 @@ window.P = (function () {
   const OUT = ['pyrenees', 'jura', 'vosges', 'massif central', 'corse', 'suisse', 'italie', 'autriche', 'allemagne', 'slovenie', 'canada', 'norvege', 'himalaya', 'rocheuses', 'drome', 'var ', 'vaucluse', 'ain '];
   const TERMS = [['rcp45', 'rcp45'], ['rcp85', 'rcp85'], ['4 5', 'rcp45'], ['8 5', 'rcp85'], ['rcp', 'rcp'], ['scenario', 'rcp'], ['reanalyse', 'reanalyse'], ['uerra', 'reanalyse'], ['projection', 'projection'], ['ensemble', 'ensemble'], ['q10', 'dispersion'], ['q90', 'dispersion'], ['dispersion', 'dispersion'], ['incertitude', 'dispersion'], ['fourchette', 'dispersion'], ['reference', 'reference'], ['1986 2005', 'reference'], ['tranche', 'tranche'], ['30 cm', 'jours30'], ['jours de neige', 'jours30'], ['mm', 'neigemm'], ['equivalent en eau', 'neigemm'], ['kg m', 'neigemm'], ['100 jours', 'seuil100'], ['crocus', 'crocus'], ['nuts', 'nuts3'], ['moyenne de 20 ans', 'climatologie'], ['2050 c est', 'climatologie']];
 
+  /* ---------- exposition des versants (orientation nord / sud d'une pente, à ne pas confondre avec Alpes du Nord / du Sud) ---------- */
+  const EXPO_W = [' versant', ' ubac', ' adret', ' exposition', ' expose au nord', ' expose au sud', ' expose nord', ' expose sud', ' orientation', ' oriente', ' face nord', ' face sud', ' pente nord', ' pente sud', ' pentes nord', ' pentes sud', ' a l ombre', ' ombrage', ' ensoleille', ' au soleil', ' sentinel'];
+  const isExpo = t => EXPO_W.some(w => t.includes(w));
+  P.isExpo = text => isExpo(' ' + norm(text).replace(/[?!.,;:()«»"]/g, ' ').replace(/\s+/g, ' ') + ' ');
+
   /* ---------- analyse ---------- */
   P.parse = (text, prev) => {
     const raw = String(text || ''), t = ' ' + norm(raw).replace(/[?!.,;:()«»"]/g, ' ').replace(/\s+/g, ' ') + ' ';
@@ -86,10 +91,11 @@ window.P = (function () {
     if (has(' jours de neige', ' enneigement', ' neige au sol', ' manteau', ' 30 cm', ' jours ', ' duree', ' saison de ski', ' skiable')) q.var = q.var === 'neige' && !has(' jours') ? 'neige' : (q.var && has(' et ') ? q.var : 'jours');
     const ms = t.match(/ (30|60|90|100|120) jours/); if (ms) q.seuil = +ms[1];
     // intention
-    const st = uniq.filter(p => p.type === 'station');
+    const st = uniq.filter(p => p.type === 'station'), expo = isExpo(t);
     if (has(" c est quoi", " qu est ce qu", " que signifie", " que veut dire", " definition", " ca veut dire", " explique moi ce", " explique ce qu") && !has(' change', ' perd', ' combien')) { const term = TERMS.find(([k]) => t.includes(' ' + k)); if (term) return { intent: 'definition', terme: term[1] }; }
     if (has(' source', ' viennent', ' provien', ' d ou viennent', ' d ou vient', ' fiable', ' methode', ' comment sont calcul', ' comment calcul', ' ia ', ' intelligence artificielle', ' invente')) q.intent = 'methode';
     else if (has(' bonjour', ' salut', ' aide', ' que peux tu', ' que sais tu', ' quoi demander') && t.length < 40) q.intent = 'aide';
+    else if (expo) q.intent = 'exposition';
     else if (has(' lien', ' correl', ' relation', ' par degre', ' chaque degre', ' influence', ' depend')) q.intent = 'relation';
     else if (uniq.length >= 2 && has(' compar', ' versus', ' vs ', ' ou ', ' et ', ' entre ', ' par rapport')) q.intent = 'comparer';
     else if (st.length) q.intent = 'station';
@@ -105,6 +111,7 @@ window.P = (function () {
     // lieu
     if (q.intent === 'comparer') q.places = uniq.map(({ at, via, ville, ...p }) => p);
     else if (uniq.length) { const p0 = st[0] || uniq[0]; const { at, via, ville, alt, ...p } = p0; q.place = p; if (p0.ville) q.notes.push(`${p0.ville} : valeur de son département (${A.byCode[p0.code].nom}), à l'altitude choisie.`); if (p0.via) q.notes.push(`Le massif est lu à travers son département principal (${A.byCode[p0.code].nom}) : le jeu ne distingue pas les massifs.`); }
+    else if (q.intent === 'exposition') { /* « versant nord » ne désigne pas les Alpes du Nord */ }
     else if (has(' nord ') && !has(' sud')) q.place = { type: 'region', g: 'Nord' };
     else if (has(' sud ') && !has(' nord')) q.place = { type: 'region', g: 'Sud' };
     if (q.intent === 'altitude' && q.var && q.var !== 'jours') q.var = 'jours';
@@ -121,7 +128,7 @@ window.P = (function () {
   };
 
   /* ---------- validation (aussi pour la requête produite par une couche de langage) ---------- */
-  const INT = ['passe', 'futur', 'classement', 'altitude', 'nordsud', 'temperature', 'scenarios', 'station', 'comparer', 'relation', 'definition', 'methode', 'indispo', 'aide'];
+  const INT = ['passe', 'futur', 'classement', 'altitude', 'nordsud', 'exposition', 'temperature', 'scenarios', 'station', 'comparer', 'relation', 'definition', 'methode', 'indispo', 'aide'];
   const okPlace = p => p && (p.type === 'all' || (p.type === 'region' && ['Nord', 'Sud', 'Alpes'].includes(p.g)) || (p.type === 'dep' && A.byCode[p.code]) || (p.type === 'station' && A.G.stations.features.some(f => f.properties.nom === p.nom)));
   P.check = q => {
     const o = { intent: INT.includes(q.intent) ? q.intent : 'aide', notes: Array.isArray(q.notes) ? q.notes.slice(0, 4).map(String) : [] };
