@@ -77,7 +77,7 @@ window.U = (function () {
   const prio = m => m.kind === 'ville' && m.f.properties.role === 'préfecture' ? 0 : m.kind === 'dep' ? 1 : m.kind === 'sommet' && m.f.properties.alt_mnt > 3800 ? 2 : m.kind === 'ville' ? 3 : 4;
   U.markTip = (e, m) => {
     const p = m.f.properties;
-    if (m.kind === 'station') A.tip(e, `<b>${A.esc(p.nom)}</b> · ${A.esc(A.byCode[p.dep].nom)}<br>Station ${A.nf(p.alt_station)} m · domaine ${A.nf(p.alt_min)}-${A.nf(p.alt_max)} m<br><span class="m">Station de ${p.classe} altitude · clic pour l'exposition climatique</span>`);
+    if (m.kind === 'station') A.tip(e, `<b>${A.esc(p.nom)}</b> · ${A.esc(A.byCode[p.dep].nom)}<br>Station ${A.nf(p.alt_station)} m · domaine ${A.nf(p.alt_min)}-${A.nf(p.alt_max)} m<br><span class="m">Station de ${p.classe} altitude · clic pour l'exposition climatique${U.immId && U.immId(p.nom) ? ' · immersion 3D disponible' : ''}</span>`);
     else if (m.kind === 'sommet') A.tip(e, `<b>${A.esc(p.nom)}</b><br>${A.nf(p.alt_mnt)} m <span class="m">(point le plus haut du MNT GLO-90, maille 90 m ; l'altitude officielle peut différer)</span>`);
     else if (m.kind === 'ville') A.tip(e, `<b>${A.esc(p.nom)}</b> · ${A.esc(p.role)}<br>${A.nf(p.alt_mnt)} m <span class="m">(MNT au point représentatif de la commune)</span>`);
   };
@@ -220,7 +220,9 @@ window.U = (function () {
     el.innerHTML = `<div class="fig-h"><h3>Exposition climatique · ${A.esc(p.nom)}</h3><button class="copy" id="stAdd">${S.cmpStations.includes(p.nom) ? 'Dans la comparaison' : 'Comparer'}</button></div>
       <p class="src">Domaine ${A.nf(p.alt_min)}-${A.nf(p.alt_max)} m (alti-mag.com). Jours ≥ 30 cm de neige naturelle de la tranche départementale correspondante : réf. 1986-2005, puis RCP4.5 et RCP8.5 en 2030, 2050, 2090.</p>
       <div class="scroll"><table><thead><tr><th></th><th>Réf.</th><th>4.5 2030</th><th>2050</th><th>2090</th><th>8.5 2030</th><th>2050</th><th>2090</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="src">Exposition potentielle déduite de valeurs agrégées par département et tranche d'altitude. Ce n'est pas une mesure locale ni un indicateur de viabilité économique ; la neige de culture n'est pas prise en compte.</p>`;
+      <p class="src">Exposition potentielle déduite de valeurs agrégées par département et tranche d'altitude. Ce n'est pas une mesure locale ni un indicateur de viabilité économique ; la neige de culture n'est pas prise en compte.</p>
+      ${U.immId && U.immId(p.nom) ? `<button class="btn sm pri stimm" id="stImm" title="Vue 3D photoréaliste de la station, la neige de 1961 à 2100">Voir ${A.esc(p.nom)} en immersion 3D</button>` : ''}`;
+    if ($('stImm')) $('stImm').onclick = () => U.immersion(U.immId(p.nom));
     $('stAdd').onclick = () => { if (!S.cmpStations.includes(p.nom)) { S.cmpStations.push(p.nom); if (S.cmpStations.length > 4) S.cmpStations.shift(); } U.stationBlock(); U.toast(`${p.nom} ajoutée à la comparaison des stations (Analyses › Territoires).`); };
   };
 

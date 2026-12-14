@@ -153,7 +153,7 @@
     railUI();
   };
   $('fsExit').onclick = () => fullscreen(false);
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.body.classList.contains('fs')) fullscreen(false); else if (document.body.classList.contains('asking')) U.assistant(false); else if (space === 'donnees' || space === 'methode') go(lastMapSpace); else if (S.mode === 'comparer' && !document.body.classList.contains('sout')) U.compare(false); } if ((e.key === 'f' || e.key === 'F') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) fullscreen(!document.body.classList.contains('fs')); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.body.classList.contains('fs')) fullscreen(false); else if (document.body.classList.contains('asking')) U.assistant(false); else if (space === 'donnees' || space === 'methode' || space === 'immersion') go(lastMapSpace); else if (S.mode === 'comparer' && !document.body.classList.contains('sout')) U.compare(false); } if ((e.key === 'f' || e.key === 'F') && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) fullscreen(!document.body.classList.contains('fs')); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('fs')) fullscreen(false); });
   document.querySelectorAll('[data-close-panel]').forEach(b => b.onclick = () => openPanel(b.dataset.closePanel, false));
   $('heroClose').onclick = () => go('carte');
@@ -187,7 +187,7 @@
   // v6 : accueil · carte (exploration, analyse du lieu, coupe, comparateur) · recit (5 étapes, soutenance)
   // · donnees (tous les graphiques commentés ; analyses avancées repliées) · methode. L'assistant est un panneau ouvert
   // depuis toutes les pages ; #questions l'ouvre sur la carte. Les anciennes adresses de la v4 et de la v5 restent valides.
-  const SPACES = ['accueil', 'carte', 'recit', 'donnees', 'methode'];
+  const SPACES = ['accueil', 'carte', 'recit', 'immersion', 'donnees', 'methode'];
   const ALIAS = { explorer: 'carte', territoires: 'carte', projections: 'carte', climat: 'recit', labo: 'donnees', analyses: 'donnees', questions: 'carte' };
   let space = null, lastMapSpace = 'carte';
   function applyMode(m) {
@@ -210,6 +210,31 @@
     setTimeout(() => { mp.resize(); if (viewB && !$('mapB').hidden) viewB.map.resize(); }, 30);
   };
   U.space = () => space;
+  /* ---------- immersion 3D (v6.4) ----------
+     L'immersion Cesium (../immersion/) est chargée dans un cadre au premier passage sur l'onglet, puis gardée en mémoire
+     (rendu à la demande : quasi aucun calcul quand on revient sur la carte). Même origine que l'atlas : le jeton ion,
+     restreint à github.io et localhost:8000, reste valide. Adresse : #immersion?station=chamonix|valthorens|alpedhuez|isola. */
+  const IMM = [['chamonix', 'Chamonix', 'Chamonix Mont-Blanc'], ['valthorens', 'Val Thorens', 'Val Thorens'], ['alpedhuez', "L'Alpe d'Huez", "L'Alpe d'Huez"], ['isola', 'Isola 2000', 'Isola 2000']];
+  U.immId = nom => (IMM.find(x => x[2] === nom) || [])[0] || null;
+  let imSt = null;
+  const imUrl = id => '../immersion/#station=' + id;
+  function imTabs() { $('imTabs').innerHTML = IMM.map(([id, n]) => `<button role="tab" data-im="${id}" aria-selected="${id === imSt}">${A.esc(n)}</button>`).join(''); $('imOut').href = imUrl(imSt); }
+  function imHash() { if (space !== 'immersion') return; const h = '#immersion?station=' + imSt; if (location.hash !== h) { sharing = true; try { history.replaceState(null, '', h); } catch (e) { } setTimeout(() => sharing = false, 0); } }
+  function imOpen(id) {
+    if (!IMM.some(x => x[0] === id)) id = imSt || U.immId(S.station) || 'chamonix';
+    const box = $('imFrame'); let fr = box.querySelector('iframe');
+    if (!fr || id !== imSt) {
+      if (fr) fr.remove();
+      fr = document.createElement('iframe'); fr.title = 'Immersion 3D photoréaliste'; fr.allow = 'fullscreen'; fr.allowFullscreen = true; fr.src = imUrl(id);
+      // le menu des stations de l'immersion recharge le cadre : on resynchronise les onglets et l'adresse
+      fr.onload = () => { try { const s = new URLSearchParams(fr.contentWindow.location.hash.slice(1)).get('station'); if (s && s !== imSt && IMM.some(x => x[0] === s)) { imSt = s; imTabs(); imHash(); } } catch (e) { } };
+      box.appendChild(fr);
+    }
+    imSt = id; imTabs(); imHash();
+  }
+  $('imTabs').onclick = e => { const b = e.target.closest('[data-im]'); if (b) imOpen(b.dataset.im); };
+  let imNext = null;
+  U.immersion = id => { if (space === 'immersion') imOpen(id); else { imNext = id; go('immersion'); } };
   function go(sp, fromHash) {
     if (sp === 'questions') U.assistant(true);
     sp = ALIAS[sp] || sp;
@@ -218,9 +243,13 @@
     const prev = space; space = sp; document.body.dataset.space = sp; A.untip();
     if (!fromHash) { try { history.pushState(null, '', '#' + sp); } catch (e) { location.hash = sp; } }
     document.querySelectorAll('.spaces [data-space]').forEach(b => b.setAttribute('aria-current', b.dataset.space === sp ? 'page' : 'false'));
-    const overlay = sp === 'donnees' || sp === 'methode';
-    $('donnees').hidden = sp !== 'donnees'; $('methode').hidden = sp !== 'methode';
-    if (overlay) { if (sp === 'donnees') D.open(); else L.methode(); view.auto = false; U.stop && U.stop(); return; }
+    const overlay = sp === 'donnees' || sp === 'methode' || sp === 'immersion';
+    $('donnees').hidden = sp !== 'donnees'; $('methode').hidden = sp !== 'methode'; $('immersion').hidden = sp !== 'immersion';
+    if (overlay) {
+      if (sp === 'donnees') D.open(); else if (sp === 'methode') L.methode();
+      else { const id = imNext || (fromHash ? new URLSearchParams(location.hash.split('?')[1] || '').get('station') : null); imNext = null; imOpen(id); }
+      view.auto = false; U.stop && U.stop(); return;
+    }
     lastMapSpace = sp;
     const hero = sp === 'accueil';
     $('hero').hidden = false; $('hero').classList.toggle('gone', !hero); if (!hero) setTimeout(() => { if (space !== 'accueil') $('hero').hidden = true; }, 600);
@@ -271,6 +300,7 @@
     const h = decodeURIComponent(location.hash.slice(1)), [sp, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     if (q.get('x') === '1' && !S.expert) A.set({ expert: true }, 'hash');
     go(sp || 'accueil', true);
+    if (sp === 'immersion' && q.get('station') && q.get('station') !== imSt) imOpen(q.get('station'));
     const p = {};
     for (const k in KEYS) if (q.has(k)) { const v = q.get(k), key = KEYS[k]; p[key] = key === 'lisse' ? v === '1' : ['ti', 'alt', 'seuil'].includes(key) ? +v : v; }
     if (p.var && !A.VARS[p.var]) delete p.var; if (p.dep && !A.byCode[p.dep]) delete p.dep; if (p.scn && !['RCP4.5', 'RCP8.5'].includes(p.scn)) delete p.scn;
