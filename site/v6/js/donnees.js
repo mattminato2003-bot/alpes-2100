@@ -330,7 +330,7 @@ window.D = (function () {
   D.render = render;
   D.refresh = force => { if (!$('donnees').hidden && (force || D._dirty)) render(); };
   D.open = () => { $('donnees').hidden = false; if (isDep(S.dep) && D._fromMap !== false) { /* le lieu de la carte sert de point de départ la première fois */ if (!D._init) { lieu = 'Alpes'; alt = 1800; D._init = 1; } } render(); if ($('dAdv').open) L.open(); };
-  D.cardFor = r => { const it = r && r.q && r.q.intent; return { passe: 'h1', futur: 'p1', classement: 't1', altitude: 'a2', nordsud: 't2', temperature: 'p2', scenarios: 'p4', station: 't3', comparer: 't1', relation: 'a3' }[it] || null; };
+  D.cardFor = r => { const it = r && r.q && r.q.intent; return { passe: 'h1', futur: 'p1', classement: 't1', altitude: 'a2', nordsud: 't2', exposition: 'x3', temperature: 'p2', scenarios: 'p4', station: 't3', comparer: 't1', relation: 'a3' }[it] || null; };
   D.show = (id, opts = {}) => {
     const c = CARDS.find(x => x.id === id); if (!c) return;
     rub = c.rub; if (opts.lieu) lieu = opts.lieu; if (opts.alt) alt = opts.alt;

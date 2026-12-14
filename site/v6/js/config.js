@@ -2,5 +2,5 @@
    assistant : adresse du relais Cloudflare Worker (dossier assistant/ du dépôt) qui donne accès au modèle de langage.
    Laissée vide, l'espace Questions fonctionne entièrement dans le navigateur, sans IA ni compte. */
 window.ALPES_CFG = {
-  assistant: ''
+  assistant: 'https://alpes-2100-assistant.mattxx03yt.workers.dev'
 };

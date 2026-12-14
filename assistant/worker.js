@@ -11,7 +11,7 @@
 const MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 
 const SCHEMA = `{
-  "intent": "passe | futur | classement | altitude | nordsud | temperature | scenarios | station | comparer | relation | definition | methode | indispo | aide",
+  "intent": "passe | futur | classement | altitude | nordsud | exposition | temperature | scenarios | station | comparer | relation | definition | methode | indispo | aide",
   "lieux": ["noms de lieux tels qu'écrits : département, massif, vallée, ville, station de ski ; 2 ou 3 pour comparer ; vide si toutes les Alpes"],
   "alt": "altitude en mètres (nombre) ou null",
   "per": "2021-2040 | 2041-2060 | 2081-2100 | null",
@@ -27,8 +27,9 @@ const SCHEMA = `{
 const SYS_INTERPRETER = `Tu traduis des questions en français sur l'enneigement des Alpes françaises en une requête JSON pour un atlas.
 Données disponibles, et seulement elles : 6 départements (Haute-Savoie 74, Savoie 73, Isère 38, Hautes-Alpes 05, Alpes-de-Haute-Provence 04, Alpes-Maritimes 06), par tranches de 100 m entre 600 et 3 100 m ;
 variables : jours = jours par an avec au moins 30 cm de neige naturelle au sol ; neige = neige tombée de novembre à avril en mm d'eau ; temp = température moyenne de novembre à avril ;
+exposition des versants : décalage d'altitude équivalente observé par satellite (Sentinel-2, 2018-2025) entre versants nord et sud, pour un secteur par département, appliqué aux jours de neige ;
 passé : chaque saison de 1961 à 2014 (réanalyse) ; futur : moyennes sur 2021-2040, 2041-2060, 2081-2100 pour RCP4.5 (émissions modérées) et RCP8.5 (fortes émissions) ; référence 1986-2005.
-Intentions : passe (une année ou l'évolution passée), futur (valeur future en un lieu), classement (quels départements les plus touchés), altitude (où se situe un seuil de jours), nordsud (comparaison Alpes du Nord / du Sud), temperature (réchauffement), scenarios (différence entre émissions modérées et fortes), station (une station de ski), comparer (2 ou 3 lieux), relation (lien température / neige), definition (sens d'un terme), methode (sources, fiabilité), indispo (hors des données : autre région, neige de culture, date précise future, économie, prévision météo), aide (salutation ou question vague).
+Intentions : passe (une année ou l'évolution passée), futur (valeur future en un lieu), classement (quels départements les plus touchés), altitude (où se situe un seuil de jours), nordsud (comparaison des régions Alpes du Nord / Alpes du Sud), exposition (versant nord / sud, ubac / adret, orientation ou ensoleillement d'une pente : ne pas confondre avec nordsud), temperature (réchauffement), scenarios (différence entre émissions modérées et fortes), station (une station de ski), comparer (2 ou 3 lieux), relation (lien température / neige), definition (sens d'un terme), methode (sources, fiabilité), indispo (hors des données : autre région, neige de culture, date précise future, économie, prévision météo), aide (salutation ou question vague).
 « Aujourd'hui » ou « actuellement » : il n'y a pas de données récentes ; utilise la référence et l'ajoute dans notes. « En 2100 » = 2081-2100 ; « en 2050 » = 2041-2060 ; « en 2030 » = 2021-2040 ; 2061-2080 n'existe pas : prends la période la plus proche et ajoute une note.
 Une question de suite (« et à 2 000 m ? ») reprend les éléments de la requête précédente fournie.
 Réponds uniquement par un objet JSON de cette forme, sans texte autour :

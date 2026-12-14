@@ -28,6 +28,11 @@ window.Q = (function () {
     if (sp.kind === 'barsPasse') { C.bars(el, { rows: sp.rows.map(r => ({ n: r.nom, v: [E.R.j(r.b - r.a)] })), c: ['#ff9f5a'], ml: 150, u: ' j', tipf: k => `<b>${esc(sp.rows[k].nom)}</b><br>${nf(sp.rows[k].a)} → ${nf(sp.rows[k].b)} jours` }); return 'Écart entre les moyennes 1961-1991 et 1985-2015, en jours.'; }
     if (sp.kind === 'barsDeps') { C.bars(el, { rows: sp.rows, c: [COL.ref, COL[sp.s]], ml: 160, u: sp.v === 'temp' ? ' °C' : sp.v === 'jours' ? ' j' : ' mm', d: sp.v === 'temp' ? 1 : 0, tipf: (r, j) => `<b>${esc(sp.rows[r].n)}</b><br>${j ? sp.per + ', ' + sp.s : '1986-2005'} : ${nf(sp.rows[r].v[j], sp.v === 'temp' ? 1 : 0)}` }); return `Moyenne de chaque département sur toutes ses altitudes. Gris : 1986-2005 ; orange : ${sp.per}, ${A.SCN[sp.s]}.`; }
     if (sp.kind === 'nordsud') { const Rg = A.I.regional, alts = Rg.alts; C.profile(el, { alts, series: [{ n: 'Nord 1986-2005', v: Rg.Nord[HK][sp.v], c: '#7cc4ff', dash: 1 }, { n: 'Nord ' + sp.per, v: Rg.Nord[sp.k][sp.v], c: '#7cc4ff', w: 2.4 }, { n: 'Sud 1986-2005', v: Rg.Sud[HK][sp.v], c: '#ff9f5a', dash: 1 }, { n: 'Sud ' + sp.per, v: Rg.Sud[sp.k][sp.v], c: '#ff9f5a', w: 2.4 }], d: sp.v === 'temp' ? 1 : 0, zero: sp.v !== 'temp', unit: A.VARS[sp.v].unite, vline: sp.v === 'jours' ? 100 : null, vlab: '100 j', anim: true }); return `Bleu : Alpes du Nord ; orange : Alpes du Sud. Pointillés : 1986-2005 ; trait plein : ${sp.per}, ${A.SCN[sp.s]}.`; }
+    if (sp.kind === 'expo') {
+      const alts = A.byCode[sp.code].alts, prof = k => alts.map(a => E.at(sp.code, 'jours', k, a)), h0 = prof(HK), f = prof(sp.k), sh = (v, dz) => A.profShift(alts, v, dz);
+      C.profile(el, { alts, series: [{ n: 'Nord 1986-2005', v: sh(h0, sp.dN), c: '#7cc4ff', dash: 1 }, { n: 'Sud 1986-2005', v: sh(h0, sp.dS), c: '#ff9f5a', dash: 1 }, { n: 'Versant moyen ' + sp.per, v: f, c: '#f2f4f7', w: 1.6 }, { n: 'Nord ' + sp.per, v: sh(f, sp.dN), c: '#7cc4ff', w: 2.4 }, { n: 'Sud ' + sp.per, v: sh(f, sp.dS), c: '#ff9f5a', w: 2.4 }], sel: sp.alt, d: 0, unit: A.VARS.jours.unite, zero: true, vline: 100, vlab: '100 j', anim: true });
+      return `${A.byCode[sp.code].nom}. Bleu : versant nord ; orange : versant sud (estimations d'après Sentinel-2) ; blanc : versant moyen du jeu C3S. Pointillés : 1986-2005 ; trait plein : ${sp.per}, ${A.SCN[sp.s]}.`;
+    }
     if (sp.kind === 'traj') {
       const reg = sp.regional, code = sp.code, i = A.ai(code, sp.alt), v = sp.v;
       const pv = (k, st) => reg ? (st === 'moy' ? E.pv(reg, v, k, sp.alt) : null) : A.C.futur[code][k][v][st][i];
@@ -98,7 +103,12 @@ window.Q = (function () {
     const own = P.parse(text, null); // lieux écrits dans cette question même (pas hérités de la précédente)
     if (found.some(x => !x)) return own.place || own.places ? local : P.check({ intent: 'indispo', why: `Lieu non couvert par les données : ${names.filter((_, i) => !found[i]).join(', ')}.` });
     if (found.length >= 2) o.places = found; else if (found[0]) o.place = found[0];
+    else if (own.place) o.place = own.place; // le modèle a omis un lieu écrit dans la question : on garde celui que le site a lu
     for (const k of ['alt', 'per', 'scn', 'var', 'seuil', 'year', 'terme']) if (o[k] === null || o[k] === 'null') delete o[k];
+    // versant nord / sud : la lecture du site prime (un relais plus ancien ne connaît pas l'intention « exposition »
+    // et la confondrait avec la comparaison Alpes du Nord / Alpes du Sud)
+    if (local.intent === 'exposition') o.intent = 'exposition';
+    else if (o.intent === 'exposition' && !P.isExpo(text)) o.intent = local.intent;
     return P.check(o);
   }
 

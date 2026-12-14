@@ -162,7 +162,46 @@ window.E = (function () {
       <p class="m">Nord : Haute-Savoie, Savoie, Isère. Sud : Hautes-Alpes, Alpes-de-Haute-Provence, Alpes-Maritimes. Moyenne des départements à altitude égale, pondérée par la surface des tranches.</p>`;
     return out({ titre: 'Alpes du Nord et Alpes du Sud', html, faits, tags: ['projection', 'climatologie', 'derive'], chart: { kind: 'nordsud', v, k, per, s },
       action: { set: { var: v, rep: v === 'temp' ? 'delta' : 'pct', ti: A.NY + 1 + PER.indexOf(per), scn: s }, fly: { ll: REG.Alpes.ll, d: 2600 }, tour: true },
-      suite: ['Quels départements sont les plus touchés ?', 'De combien les hivers vont-ils se réchauffer ?'] });
+      suite: ['Quels départements sont les plus touchés ?', 'Quelle différence entre un versant nord et un versant sud ?', 'De combien les hivers vont-ils se réchauffer ?'] });
+  };
+
+  // 5 bis. exposition des versants : observation Sentinel-2 (2018-2025) et estimation appliquée aux projections C3S
+  E.exposition = q => {
+    if (!A.EXPO) return E.indispo('Les données d\'exposition des versants (observations Sentinel-2) ne sont pas chargées.');
+    const P = E.place(q.place), per = q.per || '2081-2100', s = q.scn && q.scn !== 'both' ? q.scn : 'RCP8.5', k = E.k(s, per), faits = [];
+    const one = P && (P.type === 'dep' || P.type === 'station'), codes = one ? [P.code] : E.codes(P || E.place(null));
+    const secs = codes.map(c => ({ c, x: A.expoSec(c) })).filter(o => o.x);
+    if (!secs.length) return E.indispo('Pas de secteur observé pour ce lieu.');
+    const avg = a => a.reduce((t, x) => t + x, 0) / a.length;
+    const dN = Math.round(avg(secs.map(o => o.x.decalage_retenu.N))), dS = Math.round(avg(secs.map(o => o.x.decalage_retenu.S)));
+    const yrs = secs.flatMap(o => [...o.x.decalage_annees.N, ...o.x.decalage_annees.S].map(Math.abs)).filter(x => x != null);
+    faits.push(fact('dN', dN), fact('dS', -dS), fact('min', Math.min(...yrs)), fact('max', Math.max(...yrs)));
+    const ft = x => x == null ? 'hors des tranches du jeu' : `vers ${nf(R.alt(x))} m`;
+    const lim = (code, kk, dz) => { const alts = A.byCode[code].alts, r = A.seuilProfil(alts, alts.map(a => E.at(code, 'jours', kk, a)), 100); return r && r.alt != null && r.statut !== 'non_atteint' ? r.alt - dz : null; };
+    let html = `<p>Le jeu C3S donne une seule valeur par tranche de 100 m, pour un versant moyen. Les images Sentinel-2 de 2018 à 2025 montrent qu'à altitude égale, <b>un versant nord garde la neige comme un terrain ≈ ${nf(dN)} m plus haut</b> et <b>un versant sud la perd comme un terrain ≈ ${nf(-dS)} m plus bas</b> (${one ? 'secteur ' + esc(secs[0].x.nom) : 'moyenne des ' + secs.length + ' secteurs observés'}), soit environ ${nf(dN - dS)} m d'écart entre les deux.</p>`;
+    let chart = null, alt = null;
+    if (one) {
+      const c = P.code, x = secs[0].x, L = x.limites['100'];
+      alt = P.type === 'station' ? E.bandOf(c, P.s.alt_station).alt : q.alt && E.altOK(P, q.alt) ? q.alt : 1800;
+      const prof = kk => A.byCode[c].alts.map(a => E.at(c, 'jours', kk, a)), x0 = A.expoNS(c, prof(HK), alt), x1 = A.expoNS(c, prof(k), alt), m0 = E.at(c, 'jours', HK, alt), m1 = E.at(c, 'jours', k, alt);
+      if (L && L.N != null && L.S != null) { faits.push(fact('obsN', R.alt(L.N)), fact('obsS', R.alt(L.S)), fact('obsT', R.alt(L.tous))); html += `<p>Observé par le satellite autour de ${esc(x.nom)} : le sol reste enneigé au moins 100 jours par an à partir d'environ ${nf(R.alt(L.N))} m sur les versants nord, contre ${nf(R.alt(L.S))} m sur les versants sud (${L.tous != null ? nf(R.alt(L.tous)) + ' m' : '–'} toutes expositions confondues, moyenne 2018-2025).</p>`; }
+      if (x0 && x1) {
+        [m0, m1, x0.n, x0.s, x1.n, x1.s].forEach((v, i) => faits.push(fact('j' + i, R.j(v))));
+        html += `<p>Appliqué aux ${gl('jours30', 'jours de neige au sol')} du jeu C3S ${esc(E.dans(P.type === 'station' ? { type: 'dep', code: c, nom: P.dep } : P))}, à ${nf(alt)} m${P.type === 'station' ? ' (altitude de ' + esc(P.nom) + ')' : ''} :</p>
+          <table class="tb"><tr><th></th><th>1986-2005</th><th>${per} · ${s.slice(3)}</th></tr><tr><td>Versant nord (estimation)</td><td>${fmtT('jours', x0.n)}</td><td><b>${fmtT('jours', x1.n)}</b></td></tr><tr><td>Versant moyen (jeu C3S)</td><td>${fmtT('jours', m0)}</td><td>${fmtT('jours', m1)}</td></tr><tr><td>Versant sud (estimation)</td><td>${fmtT('jours', x0.s)}</td><td><b>${fmtT('jours', x1.s)}</b></td></tr></table>`;
+      }
+      const l0 = lim(c, HK, 0), l1 = lim(c, k, 0), lN = lim(c, k, dN), lS = lim(c, k, dS);
+      [l0, l1, lN, lS].forEach(v => v != null && faits.push(fact('lim', R.alt(v))));
+      html += `<p>Altitude des 100 jours pour ${perL(per)} avec ${scnL(s)} : ${ft(l1)} pour le versant moyen (${ft(l0)} en 1986-2005), <b>${ft(lN)} sur un versant nord</b> et <b>${ft(lS)} sur un versant sud</b>.</p>`;
+      chart = { kind: 'expo', code: c, k, per, s, dN, dS, alt };
+    } else {
+      const rows = secs.map(o => { const L = o.x.limites['100'] || {}; [L.N, L.S].forEach(v => v != null && faits.push(fact('o', R.alt(v)))); faits.push(fact('d', o.x.decalage_retenu.N), fact('d', -o.x.decalage_retenu.S)); return `<tr><td>${esc(o.x.nom)} <span class="m">(${o.c})</span></td><td>+${nf(o.x.decalage_retenu.N)} m</td><td>${nf(o.x.decalage_retenu.S)} m</td><td>${L.N != null ? nf(R.alt(L.N)) + ' m' : '–'}</td><td>${L.S != null ? nf(R.alt(L.S)) + ' m' : '–'}</td></tr>`; }).join('');
+      html += `<table class="tb"><tr><th>Secteur observé</th><th>Décalage nord</th><th>Décalage sud</th><th>100 j observés, nord</th><th>100 j observés, sud</th></tr>${rows}</table>`;
+    }
+    html += `<p class="m">Décalage stable d'une année à l'autre (de ${nf(Math.min(...yrs))} à ${nf(Math.max(...yrs))} m selon les années et les secteurs). Estimation du projet : on suppose que ce décalage, mesuré pour la neige de toute épaisseur, vaut aussi pour les jours avec au moins 30 cm et ne change pas avec le climat. La température et la neige tombée ne dépendent pas de l'exposition dans ces calculs.</p>`;
+    return out({ titre: `Versant nord et versant sud${one ? ', ' + P.court : ''}`, html, faits, tags: ['observation', 'estimation', 'projection', 'derive'], chart,
+      action: { set: { var: 'jours', rep: 'abs', ti: A.NY + 1 + PER.indexOf(per), scn: s, ...(one ? { dep: P.code, alt } : {}), station: P && P.type === 'station' ? P.nom : null, layers: { ...A.S.layers, expo: true, data: true } }, fly: { ll: (P || REG.Alpes).ll, d: one ? Math.min(P.d, 900) : 2400, tilt: .72 } },
+      suite: [one ? (alt === 2400 ? 'Et à 1 800 m ?' : 'Et à 2 400 m ?') : 'Et en Savoie ?', 'À quelle altitude la neige résiste-t-elle ?', 'Les Alpes du Sud sont-elles plus menacées que celles du Nord ?'] });
   };
 
   // 6. réchauffement hivernal
@@ -208,7 +247,7 @@ window.E = (function () {
     const fut = scns.map(sc => { const x = E.at(s.dep, v, E.k(sc, per), b0); return `<b>${fmt(v, x)}</b> avec ${scnL(sc)}`; });
     const html = `<p>${esc(s.nom)} est ${esc(E.dans({ type: 'dep', code: s.dep, nom: P.dep }))}, station vers ${nf(s.alt_station)} m (domaine ${nf(s.alt_min)}-${nf(s.alt_max)} m). À cette altitude, dans ce département, on comptait <b>${fmt(v, r0)}</b> ${v === 'jours' ? 'de neige naturelle au sol par an ' : ''}en 1986-2005. Pour ${perL(per)} : ${fut.join(' et ')}.${dispTxt({ type: 'dep', code: s.dep }, v, E.k(scns[scns.length - 1], per), b0)}</p>
       <table class="tb"><tr><th></th><th>1986-2005</th>${pers.flatMap(p => scns.map(sc => `<th>${p.slice(0, 4) === '2021' ? '2030' : p.slice(0, 4) === '2041' ? '2050' : '2090'} · ${sc.slice(3)}</th>`)).join('')}</tr>${tbl}</table>
-      <p class="note">Ce sont les valeurs du ${gl('tranche', 'département à cette altitude')}, pas une mesure de la station : versants, exposition, neige de culture et damage ne sont pas pris en compte. Aucune conclusion sur l'avenir économique de la station n'en est tirée.</p>`;
+      <p class="note">Ce sont les valeurs du ${gl('tranche', 'département à cette altitude')}, pas une mesure de la station : neige de culture et damage ne sont pas pris en compte, et l'exposition des versants seulement par l'estimation détaillée dans la question « Quelle différence entre un versant nord et un versant sud ? ». Aucune conclusion sur l'avenir économique de la station n'en est tirée.</p>`;
     return out({ titre: s.nom, html, faits, tags: ['projection', 'climatologie', 'departement', 'dispersion'], chart: { kind: 'traj', code: s.dep, v, alt: b0 },
       action: { set: { var: v, rep: 'abs', ti: A.NY + 1 + PER.indexOf(per), scn: scns[scns.length - 1], dep: s.dep, alt: b0, station: s.nom }, fly: { ll: P.ll, d: P.d, tilt: .72 } },
       suite: ['Et une station plus haute, comme Val Thorens ?', 'À quelle altitude la neige résiste-t-elle ?'] });
@@ -237,7 +276,7 @@ window.E = (function () {
   E.indispo = (why) => out({ titre: 'Hors du champ des données', html: `<p>${why || 'Cette question sort du champ des données du projet.'}</p><p>Le site couvre : six départements alpins (Haute-Savoie, Savoie, Isère, Hautes-Alpes, Alpes-de-Haute-Provence, Alpes-Maritimes), par tranche de 100 m entre 600 et 3 100 m ; trois grandeurs (jours de neige au sol, neige tombée, température de l'hiver) ; le passé 1961-2015 et trois périodes futures (2021-2040, 2041-2060, 2081-2100) sous deux scénarios (RCP4.5 et RCP8.5).</p>`, tags: ['indispo'] });
   E.aide = () => out({ titre: 'Que puis-je demander ?', html: `<p>Posez une question en français, par exemple sur un département, une station de ski, une altitude, une période ou un scénario. Je calcule la réponse avec les données du projet, j'indique d'où elle vient et je montre le résultat sur la carte.</p>`, tags: [], suite: ['Combien de jours de neige les Alpes ont-elles déjà perdus ?', 'Combien en perdront-elles d\'ici 2050 et 2100 ?', 'Et ma station de ski ?'] });
 
-  E.INTENTS = { passe: E.passe, futur: E.futur, classement: E.classement, altitude: E.altitude, nordsud: E.nordsud, temperature: E.temperature, scenarios: E.scenarios, station: E.station, comparer: E.comparer, relation: E.relation, definition: E.definition, methode: E.methode, indispo: q => E.indispo(q.why), aide: E.aide };
+  E.INTENTS = { passe: E.passe, futur: E.futur, classement: E.classement, altitude: E.altitude, nordsud: E.nordsud, exposition: E.exposition, temperature: E.temperature, scenarios: E.scenarios, station: E.station, comparer: E.comparer, relation: E.relation, definition: E.definition, methode: E.methode, indispo: q => E.indispo(q.why), aide: E.aide };
   E.answer = q => { const f = E.INTENTS[q.intent] || E.futur; const r = f(q); r.q = q; return r; };
 
   /* ---------- les huit questions du site ---------- */
