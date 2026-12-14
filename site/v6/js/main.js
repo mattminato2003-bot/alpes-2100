@@ -84,6 +84,7 @@
   /* ---------- réactions à l'état ---------- */
   const segs = { sVar: 'var', sMode: 'rep', sScn: 'scn', sStat: 'stat', sSeuil: 'seuil', pVar: 'pvar', tScn: 'scn' };
   function syncControls() {
+    document.querySelectorAll('#sLayers input[data-l]').forEach(cb => { cb.checked = S.layers[cb.dataset.l] !== false && !!S.layers[cb.dataset.l]; });
     for (const id in segs) $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v) === String(S[segs[id]])));
     $('sMode').querySelector('[data-v=pct]').disabled = S.var === 'temp';
     // v6 : scénario et statistique n'existent que pour les périodes futures ; « le changement » n'existe pas pour une période de référence
@@ -111,6 +112,7 @@
   });
   let panelRaf = 0;
   for (const id in segs) $(id).onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const v = segs[id] === 'seuil' ? +b.dataset.v : b.dataset.v; A.set({ [segs[id]]: v }, 'ui'); };
+  { const ecb = document.querySelector('#sLayers [data-l="expo"]'); if (ecb && !A.EXPO) ecb.parentElement.hidden = true; }
   $('sLayers').onchange = e => { const k = e.target.dataset.l; S.layers[k] = e.target.checked; A.set({ layers: S.layers }, 'ui'); };
   $('sOp').oninput = e => A.set({ op: e.target.value / 100 }, 'drag');
   $('sEx').oninput = e => { const x = e.target.value / 10; $('exV').textContent = '×' + A.nf(x, 1); view.setExag(x); if (viewB) viewB.setExag(x); };
@@ -259,7 +261,7 @@
   A.share = () => {
     if (space !== 'carte' && space !== 'recit') return location.href;
     const q = new URLSearchParams(); for (const k in KEYS) { let v = S[KEYS[k]]; if (k === 'l') v = v ? 1 : 0; if (v != null && v !== '') q.set(k, v); }
-    if (S.mode === 'comparer') q.set('cmp', cmpEnc(S.cmp)); if (S.expert) q.set('x', '1');
+    if (S.mode === 'comparer') q.set('cmp', cmpEnc(S.cmp)); if (S.expert) q.set('x', '1'); if (S.layers.expo) q.set('e', '1');
     const h = '#' + space + '?' + q.toString();
     if (location.hash !== h) { sharing = true; try { history.replaceState(null, '', h); } catch (e) { } setTimeout(() => sharing = false, 0); }
     return location.href;
@@ -273,6 +275,7 @@
     for (const k in KEYS) if (q.has(k)) { const v = q.get(k), key = KEYS[k]; p[key] = key === 'lisse' ? v === '1' : ['ti', 'alt', 'seuil'].includes(key) ? +v : v; }
     if (p.var && !A.VARS[p.var]) delete p.var; if (p.dep && !A.byCode[p.dep]) delete p.dep; if (p.scn && !['RCP4.5', 'RCP8.5'].includes(p.scn)) delete p.scn;
     if (p.ti != null && !(p.ti >= 0 && p.ti < A.NT() + 2)) delete p.ti; if (p.rep && !['abs', 'delta', 'pct'].includes(p.rep)) delete p.rep;
+    if (q.get('e') === '1' && !S.layers.expo && A.EXPO) { S.layers.expo = true; p.layers = S.layers; const cb = document.querySelector('#sLayers [data-l="expo"]'); if (cb) cb.checked = true; }
     if (Object.keys(p).length) A.set(p, 'hash');
     if (q.has('cmp') || sp === 'projections') { const c = q.get('cmp') && q.get('cmp') !== '1' ? cmpDec(q.get('cmp')) : null; if (c) S.cmp = c; U.compare(true); }
     if ((sp === 'questions') && q.get('q')) setTimeout(() => Q.ask(q.get('q')), 400);

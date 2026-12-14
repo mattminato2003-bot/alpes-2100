@@ -4,7 +4,7 @@ window.A = (function () {
   A.YEARS = []; A.NY = 54; A.PER = ['2021-2040', '2041-2060', '2081-2100']; A.PL = ['2030', '2050', '2090'];
   A.CFG = Object.assign({ assistant: '' }, window.ALPES_CFG || {});
   A.S = { expert: false, lisse: true, frise: 'climat', vue: 'rideau', mode: 'explorer', var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', seuil: 100, ti: 57, dep: '73', alt: 1800, pvar: 'jours', op: .72, is3d: true,
-    layers: { img: true, data: true, seuil: true, perte: true, attenue: true, relief: true, deps: true, villes: true, stations: true, sommets: true, hydro: true, frontieres: true }, station: null, cmpStations: [] };
+    layers: { img: true, data: true, seuil: true, perte: true, attenue: true, relief: true, deps: true, villes: true, stations: true, sommets: true, hydro: true, frontieres: true, expo: false }, station: null, cmpStations: [] };
   const subs = [];
   A.on = f => subs.push(f);
   A.set = (patch, src) => { Object.assign(A.S, patch); subs.forEach(f => f(patch, src)); };
@@ -55,6 +55,8 @@ window.A = (function () {
     // unité de la neige tombée : vérifiée sur la fiche du jeu de données (kg m-2), le fichier JSON garde l'ancienne mention
     A.C.meta.variables.neige.unite = "mm d'eau (kg m⁻²)";
     A.C.meta.variables.neige.definition = "Cumul des chutes de neige de novembre à avril, en masse par surface : 1 kg m⁻² = 1 mm d'eau (unité donnée par la fiche du jeu sur le Climate Data Store). Ce n'est pas une hauteur de neige au sol.";
+    // exposition des versants (Sentinel-2 2018-2025, scripts 12-13) : facultatif, la carte fonctionne sans
+    A.EXPO = await getJSON('data/exposition.json').catch(() => null);
     A.W = A.RM.width; A.H = A.RM.height; prog(1, 'ok');
   };
   /* ---------- temps ---------- */
@@ -76,6 +78,28 @@ window.A = (function () {
   A.tSub = (ti, scn = A.S.scn, lisse = A.lisseOn(ti)) => A.isSeason(ti) ? (lisse ? `réanalyse, moyenne des saisons ${A.saison(A.YEARS[ti] - 9)} à ${A.saison(A.YEARS[ti])}` : 'réanalyse, une saison isolée (août à juillet)') : A.isClimU(ti) ? `réanalyse, moyenne des saisons ${ti === A.NY + 4 ? '1961-1962 à 1990-1991' : '1985-1986 à 2014-2015'}` : ti === A.NY ? 'simulations, fin du XXᵉ siècle (référence des projections)' : A.SCN[scn] + ', moyenne de 20 ans des simulations';
   A.refLabel = ti => A.isU(ti) ? 'moyenne 1961-1991 de la réanalyse' : 'référence 1986-2005 des simulations';
   A.refTi = ti => A.isU(ti) ? A.NY + 4 : A.NY;
+
+  /* ---------- exposition des versants (estimation fondée sur les observations Sentinel-2) ----------
+     Chaque département est rattaché à un secteur observé (30 km × 30 km) ; décalage d'altitude équivalente par
+     exposition (m, médiane 1 500-3 000 m, années 2018-2019 à 2024-2025). Un versant nord « se comporte » comme un terrain
+     plus haut, un versant sud comme un terrain plus bas. Ne s'applique qu'aux jours de neige au sol. */
+  A.EXPO_SECT = { '74': 'chamonix', '73': 'valthorens', '38': 'alpedhuez', '05': 'serrechevalier', '04': 'praloup', '06': 'isola' };
+  A.EXPO_DIR = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  A.EXPO_NOM = { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SO: 'sud-ouest', O: 'ouest', NO: 'nord-ouest', plat: 'replat' };
+  A.expoSec = code => A.EXPO && A.EXPO.secteurs[A.EXPO_SECT[code]] || null;
+  A.expoOn = st => !!(A.EXPO && st.layers && st.layers.expo && st.var === 'jours');
+  // décalage (m) pour un azimut de descente (degrés, 0 = nord) et une pente (degrés) ; raccord linéaire entre secteurs,
+  // effet nul sur les replats (< 5°), plein au-delà de 15° (classes observées : pente ≥ 10°)
+  A.expoShift = (code, az, pente) => {
+    const s = A.expoSec(code); if (!s || !(pente > 5)) return 0;
+    const t = ((az % 360) + 360) % 360 / 45, i = Math.floor(t) % 8, j = (i + 1) % 8, f = t - Math.floor(t), D = s.decalage_retenu;
+    const v = (D[A.EXPO_DIR[i]] ?? 0) * (1 - f) + (D[A.EXPO_DIR[j]] ?? 0) * f, w = Math.min(1, (pente - 5) / 10);
+    return v * w * w * (3 - 2 * w);
+  };
+  A.expoDir = az => A.EXPO_DIR[Math.round((((az % 360) + 360) % 360) / 45) % 8];
+  // profil d'un département décalé : valeur à l'altitude z + décalage (raccord linéaire entre tranches, sans extrapolation)
+  A.profShift = (alts, vals, dz) => alts.map(a => { const z = a + dz; if (z < alts[0] || z > alts[alts.length - 1]) return null;
+    const k = Math.min(alts.length - 2, Math.floor((z - alts[0]) / 100)), f = (z - alts[k]) / 100; return vals[k] == null || vals[k + 1] == null ? null : vals[k] + (vals[k + 1] - vals[k]) * f; });
 
   /* ---------- valeurs ---------- */
   A.ai = (code, alt) => A.byCode[code].alts.indexOf(alt);

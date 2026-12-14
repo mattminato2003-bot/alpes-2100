@@ -52,7 +52,7 @@ window.E = (function () {
   E.alts = P => P.type === 'dep' || P.type === 'station' ? A.byCode[P.code].alts : A.I.regional.alts;
 
   /* ---------- étiquettes ---------- */
-  const TAGS = { reanalyse: ['Passé reconstitué', 'reanalyse'], projection: ['Projection', 'projection'], climatologie: ['Moyenne de 20 ans', 'climatologie'], dispersion: ['Dispersion des simulations', 'dispersion'], derive: ['Calcul du projet', null], departement: ['Valeur départementale', 'tranche'], indispo: ['Non disponible', null], reference: ['Réf. 1986-2005', 'reference'] };
+  const TAGS = { reanalyse: ['Passé reconstitué', 'reanalyse'], projection: ['Projection', 'projection'], climatologie: ['Moyenne de 20 ans', 'climatologie'], dispersion: ['Dispersion des simulations', 'dispersion'], derive: ['Calcul du projet', null], departement: ['Valeur départementale', 'tranche'], indispo: ['Non disponible', null], reference: ['Réf. 1986-2005', 'reference'], observation: ['Observation satellite', null], estimation: ['Estimation', null] };
   E.TAGS = TAGS;
   const seuilTxt = r => !r ? 'non calculable' : r.statut === 'non_atteint' ? (r.max ? `hors d'atteinte (au mieux ${nf(Math.round(r.max[0]))} jours, vers ${nf(r.max[1])} m)` : 'hors d\'atteinte dans les tranches disponibles') : r.statut === 'sous_min' ? `dès ${nf(r.alt)} m (tranche la plus basse)` : `vers ${nf(R.alt(r.alt))} m`;
   const seuilFlag = r => r && (r.croisements > 1 || r.statut === 'non_durable') ? ' <span class="m">(repère approximatif : le profil franchit le seuil plusieurs fois)</span>' : '';

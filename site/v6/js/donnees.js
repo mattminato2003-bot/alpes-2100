@@ -62,7 +62,8 @@ window.D = (function () {
 
   /* ---------- cartes ---------- */
   // chaque carte : rubrique, titre, rendu (html de la figure + dessin), lecture, unité, source, limites, réglage de carte associé
-  const RUB = [['hist', 'Passé reconstitué'], ['proj', 'Projections'], ['alt', 'Altitude'], ['terr', 'Territoires']];
+  // l'onglet Exposition n'apparaît que si data/exposition.json est chargé (lu après le chargement du module)
+  const RUB0 = [['hist', 'Passé reconstitué'], ['proj', 'Projections'], ['alt', 'Altitude'], ['terr', 'Territoires']], RUB = () => A.EXPO ? RUB0.concat([['expo', 'Exposition']]) : RUB0;
   const CARDS = [];
   const card = o => CARDS.push(o);
 
@@ -237,6 +238,69 @@ window.D = (function () {
     limites: () => A.I.meta.methode_surface + ' Les surfaces évoluent par paliers de tranches entières.',
     map: () => ({ var: 'jours', rep: 'abs', ti: A.NY + 3, layers: { ...S.layers, seuil: true, perte: true, data: true } }), ask: () => 'Quelle surface gardera 100 jours de neige ?' });
 
+  // ---------- exposition des versants (observations Sentinel-2, scripts 12-13 ; estimation pour les projections) ----------
+  const SRC_X = 'Copernicus Sentinel-2 L2A (ESA), classification de scène 20 m, toutes les images 2018-2025 ; relief Copernicus GLO-30 ; masque ESA WorldCover 2021';
+  const XC = { N: '#7cc4ff', S: '#ff9f5a', E: '#b8d98a', O: '#d6a6ff', tous: '#f2f4f7' };
+  const secsOf = l => codesOf(l).map(c => A.expoSec(c)).filter(Boolean);
+  const secNom = l => isDep(l) ? `secteur ${A.expoSec(l).nom}` : `moyenne des ${secsOf(l).length} secteurs observés`;
+  const avgArr = arrs => arrs[0].map((_, i) => { const v = arrs.map(a => a[i]).filter(x => x != null); return v.length === arrs.length ? mean(v) : null; });
+  const decMoy = (l, k) => mean(secsOf(l).map(s => s.decalage_retenu[k]));
+  {
+    const XZf = () => A.EXPO.z, ZSf = () => XZf().map((z, i) => z >= 700 && z <= 3600 ? i : -1).filter(i => i >= 0);
+    card({ id: 'x1', leg: () => [[XC.N, 'versants nord'], [XC.E, 'versants est'], [XC.O, 'versants ouest'], [XC.S, 'versants sud'], [XC.tous, 'toutes expositions']], rub: 'expo', titre: () => 'Ce que voit le satellite : la neige selon l\'exposition', v: 'jours', tags: ['observation'], h: 320,
+      draw(el) {
+        const ss = secsOf(lieu); if (!ss.length) return null;
+        const XZ = XZf(), ZS = ZSf();
+        const cur = k => avgArr(ss.map(s => s.jours[k])), alts = ZS.map(i => XZ[i]), pick = a => ZS.map(i => a[i]);
+        const N = cur('N'), S2 = cur('S'), T = cur('tous');
+        C.profile(el, { alts, series: [{ n: 'Nord', v: pick(N), c: XC.N, w: 2.4 }, { n: 'Est', v: pick(cur('E')), c: XC.E, w: 1.4 }, { n: 'Ouest', v: pick(cur('O')), c: XC.O, w: 1.4 }, { n: 'Sud', v: pick(S2), c: XC.S, w: 2.4 }, { n: 'Toutes expositions', v: pick(T), c: XC.tous, w: 1.6, dash: 1 }], d: 0, unit: 'jours par an où le sol est vu enneigé', zero: true, anim: true, xlab: 'jours d\'enneigement observés par an' });
+        const at = z => XZ.indexOf(z), z0 = [1800, 2000, 2200].find(z => N[at(z)] != null && S2[at(z)] != null) || 2000, gap = N[at(z0)] - S2[at(z0)];
+        return `${esc(secNom(lieu))}, années 2018-2019 à 2024-2025. Vers ${nf(z0)} m, le sol reste enneigé en moyenne <b>${nf(N[at(z0)])} jours</b> par an sur les versants nord et <b>${nf(S2[at(z0)])} jours</b> sur les versants sud, soit <b>${nf(gap)} jours d'écart</b> à la même altitude. Est et ouest se placent entre les deux.`;
+      },
+      unite: () => 'jours par an où le pixel est classé « neige » (toute épaisseur), entre deux images claires raccord linéaire', source: SRC_X + ' ; calcul du projet (scripts 12 et 13)',
+      limites: 'Six secteurs de 30 km × 30 km (un par département), pas tout le département. Neige vue d\'en haut, quelle que soit son épaisseur : ce n\'est pas le même indicateur que les « jours avec au moins 30 cm » du jeu C3S. Forêts, bâti et eau exclus (la neige sous les arbres est invisible). Les ombres d\'hiver comptent comme absence d\'observation : sur les versants nord, le milieu de l\'hiver est en partie raccordé entre deux dates.',
+      map: () => ({ var: 'jours', rep: 'abs', ti: A.NY, layers: { ...S.layers, expo: true, data: true } }), ask: () => 'Quelle différence entre un versant nord et un versant sud ?' });
+
+    card({ id: 'x2', leg: () => [[XC.N, 'garde la neige comme plus haut'], [XC.S, 'la perd comme plus bas']], rub: 'expo', titre: () => 'Le décalage d\'altitude dû à l\'exposition', v: 'jours', tags: ['observation', 'derive'], h: 250,
+      draw(el) {
+        const ss = secsOf(lieu); if (!ss.length) return null;
+        const rows = A.EXPO_DIR.map(k => { const v = mean(ss.map(s => s.decalage_retenu[k])), ys = ss.flatMap(s => s.decalage_annees[k]).filter(x => x != null); return { n: 'Versant ' + A.EXPO_NOM[k], k, v, lo: Math.min(...ys), hi: Math.max(...ys) }; });
+        C.bars(el, { rows: rows.map(r => ({ n: r.n, v: [Math.round(r.v)], c: [r.v >= 0 ? XC.N : XC.S] })), ml: 130, u: ' m', tipf: i => `<b>${esc(rows[i].n)}</b><br>décalage retenu : ${sg(Math.round(rows[i].v))} m<br><span class="m">selon les années : de ${sg(rows[i].lo)} à ${sg(rows[i].hi)} m</span>` });
+        const n = rows[0], s2 = rows[4];
+        return `${esc(secNom(lieu))}. Un versant nord garde la neige comme un terrain <b>${nf(Math.round(n.v / 10) * 10)} m plus haut</b> en moyenne, un versant sud la perd comme un terrain <b>${nf(Math.round(-s2.v / 10) * 10)} m plus bas</b> : entre les deux faces d'une même montagne, l'écart équivaut à <b>≈ ${nf(Math.round((n.v - s2.v) / 10) * 10)} m d'altitude</b>. Le résultat se répète chaque année (de ${sg(n.lo)} à ${sg(n.hi)} m pour le nord, de ${sg(s2.lo)} à ${sg(s2.hi)} m pour le sud).`;
+      },
+      unite: () => 'mètres d\'altitude équivalente (médiane entre 1 500 et 3 000 m)', source: SRC_X + ' ; calcul du projet',
+      limites: 'Pour une exposition et une altitude, on cherche l\'altitude à laquelle la moyenne « toutes expositions » du secteur a la même durée d\'enneigement ; le décalage est la différence, résumée par sa médiane entre 1 500 et 3 000 m (pondérée par la surface). Pentes de moins de 10° comptées à part (replats).',
+      map: () => ({ var: 'jours', rep: 'abs', ti: A.NY, layers: { ...S.layers, expo: true, data: true } }), ask: () => 'Quelle différence entre un versant nord et un versant sud ?' });
+
+    card({ id: 'x3', leg: () => [[XC.N, 'versant nord (estimation)'], [XC.tous, 'valeur du jeu C3S (toutes expositions)'], [XC.S, 'versant sud (estimation)'], ['dash', 'pointillés : 1986-2005 ; trait plein : 2081-2100']], rub: 'expo', titre: () => 'Ce que l\'exposition change dans les projections', v: 'jours', tags: ['projection', 'estimation'], h: 300,
+      draw(el) {
+        const P = place(lieu), alts = altsOf(lieu), k8 = S.scn + '|2081-2100';
+        const prof = k => alts.map(a => pv(lieu, 'jours', k, a)), h0 = prof(HK), f = prof(k8), dN = decMoy(lieu, 'N'), dS = decMoy(lieu, 'S');
+        const sh = (v, dz) => A.profShift(alts, v, dz);
+        C.profile(el, { alts, series: [{ n: 'Nord, 1986-2005', v: sh(h0, dN), c: XC.N, dash: 1 }, { n: 'Sud, 1986-2005', v: sh(h0, dS), c: XC.S, dash: 1 }, { n: 'Jeu C3S, 2081-2100', v: f, c: XC.tous, w: 1.6 }, { n: 'Nord, 2081-2100', v: sh(f, dN), c: XC.N, w: 2.4 }, { n: 'Sud, 2081-2100', v: sh(f, dS), c: XC.S, w: 2.4 }], sel: alt, d: 0, unit: unitOf('jours'), zero: true, vline: S.seuil, vlab: S.seuil + ' j', anim: true, onPick: a => { alt = a; D.refresh(true); } });
+        const lim = (v, dz) => { const r = A.seuilProfil(alts, v, S.seuil); return r && r.alt != null && r.statut !== 'non_atteint' ? r.alt - dz : null; };
+        const L0 = lim(f, 0), LN = lim(f, dN), LS = lim(f, dS), H0 = lim(h0, 0);
+        const ft = x => x == null ? 'hors des tranches du jeu' : `vers ${nf(E.R.alt(x))} m`;
+        return `${esc(nomOf(lieu))}, ${A.SCN[S.scn]}. Limite des ${S.seuil} jours en 2081-2100 : ${ft(L0)} pour la valeur du jeu (${ft(H0)} en 1986-2005) ; en décalant le profil, <b>${ft(LN)} sur un versant nord</b> et <b>${ft(LS)} sur un versant sud</b>. Le réchauffement fait remonter la limite partout ; l'exposition la place plus bas au nord et plus haut au sud. Ce sont des estimations : le décalage observé aujourd'hui est supposé constant.`;
+      },
+      unite: () => unitOf('jours'), source: SRC_M + ' ; décalage par exposition : ' + SRC_X,
+      limites: 'Hypothèse du projet : le décalage d\'altitude mesuré par satellite en 2018-2025 (neige de toute épaisseur) s\'applique aux jours avec au moins 30 cm et ne change pas avec le climat. C\'est une estimation, pas une sortie de modèle : un modèle de neige par versant (réanalyse S2M de Météo-France, projections ADAMONT par massif) serait la référence.',
+      map: () => ({ var: 'jours', rep: 'abs', ti: A.NY + 3, layers: { ...S.layers, expo: true, seuil: true, data: true } }), ask: () => 'Quelle différence entre un versant nord et un versant sud ?' });
+
+    card({ id: 'x4', rub: 'expo', titre: () => 'Altitude où la neige tient 100 jours, selon l\'exposition (observée)', v: 'jours', tags: ['observation', 'derive'], table: true, global: true,
+      draw(el) {
+        const ids = Object.keys(A.EXPO.secteurs), K = ['tous', 'N', 'E', 'O', 'S'];
+        const f = x => x == null ? '–' : nf(Math.round(x / 10) * 10) + ' m';
+        el.innerHTML = `<table class="tb"><tr><th>Secteur</th>${K.map(k => `<th>${k === 'tous' ? 'Toutes' : A.EXPO_NOM[k][0].toUpperCase() + A.EXPO_NOM[k].slice(1)}</th>`).join('')}</tr>${ids.map(id => { const s = A.EXPO.secteurs[id], L = s.limites['100']; return `<tr><td>${esc(s.nom)} <span class="m">(${s.dep})</span></td>${K.map(k => `<td>${f(L[k])}</td>`).join('')}</tr>`; }).join('')}</table>`;
+        const g = ids.map(id => A.EXPO.secteurs[id].limites['100']).filter(L => L.N != null && L.S != null).map(L => L.S - L.N);
+        return `Altitude au-dessus de laquelle le sol est vu enneigé au moins 100 jours par an (2018-2025). Sur les ${g.length} secteurs, la limite est de ${nf(Math.round(Math.min(...g) / 10) * 10)} à ${nf(Math.round(Math.max(...g) / 10) * 10)} m plus haute au sud qu'au nord.`;
+      },
+      unite: () => 'm (premier passage sous 100 jours en descendant, interpolé entre tranches de 100 m)', source: SRC_X + ' ; calcul du projet',
+      limites: 'Neige de toute épaisseur vue par satellite : ces altitudes sont plus basses que celles des « 100 jours avec au moins 30 cm » du jeu C3S et ne se comparent pas directement à elles. Les basses altitudes sont en partie boisées, donc moins représentées.',
+      map: () => ({ var: 'jours', rep: 'abs', ti: A.NY, layers: { ...S.layers, expo: true, seuil: true, data: true } }), ask: () => 'Quelle différence entre un versant nord et un versant sud ?' });
+  }
+
   const TAG = t => { const g = E.TAGS[t]; return g ? `<span class="tag t-${t}">${g[1] ? A.gl(g[1], g[0]) : g[0]}</span>` : ''; };
   const cv = {}; // variable choisie par carte
 
@@ -249,7 +313,7 @@ window.D = (function () {
   }
   function render() {
     if ($('donnees').hidden) return;
-    $('dTabs').innerHTML = RUB.map(r => `<button role="tab" data-r="${r[0]}" aria-selected="${r[0] === rub}">${r[1]}</button>`).join('');
+    $('dTabs').innerHTML = RUB().map(r => `<button role="tab" data-r="${r[0]}" aria-selected="${r[0] === rub}">${r[1]}</button>`).join('');
     $('dCtl').innerHTML = ctl();
     const list = CARDS.filter(c => c.rub === rub);
     $('dCards').innerHTML = list.map(c => { const v = cv[c.id] || c.v;

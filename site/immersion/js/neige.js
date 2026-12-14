@@ -24,11 +24,26 @@ float a2h_jours(vec4 d0, vec4 d1, vec4 d2, vec4 d3, vec4 d4, vec4 d5, vec4 d6, f
   int i = int(floor(x)); int j = min(i + 1, int(u_nb) - 1);
   return mix(d[i], d[j], fract(x));
 }
+// exposition : décalage d'altitude équivalente observé par Sentinel-2 (8 secteurs N, NE … NO) ; la texture donne
+// w·(sin az, cos az) lissé sur le MNT GLO-30 (w : poids de pente), az = azimut de descente du versant
+float a2h_expo(vec2 xy){
+  vec2 uv = xy / u_expoR * 0.5 + 0.5;
+  if (u_expo <= 0.0 || uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0) return 0.0;
+  vec2 e = (texture(u_expoTex, uv).rg * 255.0 - 128.0) / 127.0;
+  float w = clamp(length(e), 0.0, 1.0);
+  if (w < 0.01) return 0.0;
+  float t = mod(degrees(atan(e.x, e.y)) + 360.0, 360.0) / 45.0;
+  float d[8];
+  d[0]=u_dec0.x; d[1]=u_dec0.y; d[2]=u_dec0.z; d[3]=u_dec0.w; d[4]=u_dec1.x; d[5]=u_dec1.y; d[6]=u_dec1.z; d[7]=u_dec1.w;
+  int i = int(floor(t)) - 8 * (int(floor(t)) / 8); int j = i + 1 - 8 * ((i + 1) / 8);
+  return mix(d[i], d[j], fract(t)) * w * u_expo;
+}
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 base = material.diffuse;
   vec3 pW = fsInput.attributes.positionWC;
   vec3 loc = (u_enu * vec4(pW, 1.0)).xyz;
-  float h = loc.z + dot(loc.xy, loc.xy) / 12756000.0 - u_geoide;   // altitude au-dessus du géoïde (≈ niveau de la mer)
+  float h0 = loc.z + dot(loc.xy, loc.xy) / 12756000.0 - u_geoide;  // altitude au-dessus du géoïde (≈ niveau de la mer)
+  float h = h0 + a2h_expo(loc.xy);                                   // altitude équivalente selon l'exposition (estimation)
 
   // normale de la face et pente
   vec3 pE = fsInput.attributes.positionEC;
@@ -78,7 +93,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float voile = (1.0 - exp(-dist / u_voile)) * 0.62;
   col = mix(col, u_ciel, voile);
   material.diffuse = col;
-  if (u_debug > 0.0) material.diffuse = mix(base, vec3(fract(h / 1000.0), fract(h / 100.0), j / 300.0), 0.8);
+  if (u_debug > 0.0) material.diffuse = mix(base, vec3(fract(h0 / 1000.0), fract(h0 / 100.0), j / 300.0), 0.8);
+  if (u_debug > 1.5) { float dz = h - h0; material.diffuse = mix(base, dz > 0.0 ? vec3(0.2, 0.45, 1.0) : vec3(1.0, 0.45, 0.15), clamp(abs(dz) / 220.0, 0.0, 1.0)); }
 }`;
 
 export function creerNeige(C, origine) {
@@ -88,7 +104,10 @@ export function creerNeige(C, origine) {
     u_alt0: { type: U.FLOAT, value: 600 }, u_nb: { type: U.FLOAT, value: 26 },
     u_seuil: { type: U.FLOAT, value: 100 }, u_neige: { type: U.FLOAT, value: 1 }, u_ligne: { type: U.FLOAT, value: 0 },
     u_limA: { type: U.FLOAT, value: -1 }, u_limB: { type: U.FLOAT, value: -1 }, u_rideau: { type: U.FLOAT, value: 0 },
-    u_voile: { type: U.FLOAT, value: 60000 }, u_debug: { type: U.FLOAT, value: +(new URLSearchParams(location.search).get('debug') || 0) }, u_ciel: { type: U.VEC3, value: new C.Cartesian3(0.70, 0.78, 0.88) }
+    u_voile: { type: U.FLOAT, value: 60000 },
+    u_expo: { type: U.FLOAT, value: 0 }, u_expoR: { type: U.FLOAT, value: 20000 },
+    u_dec0: { type: U.VEC4, value: new C.Cartesian4() }, u_dec1: { type: U.VEC4, value: new C.Cartesian4() },
+    u_expoTex: { type: U.SAMPLER_2D, value: new C.TextureUniform({ typedArray: new Uint8Array([128, 128, 0, 255]), width: 1, height: 1 }) }, u_debug: { type: U.FLOAT, value: +(new URLSearchParams(location.search).get('debug') || 0) }, u_ciel: { type: U.VEC3, value: new C.Cartesian3(0.70, 0.78, 0.88) }
   };
   for (const s of ['a', 'b']) for (let k = 0; k < 7; k++) uniforms[`u_${s}${k}`] = { type: U.VEC4, value: new C.Cartesian4() };
   const shader = new C.CustomShader({ mode: C.CustomShaderMode.MODIFY_MATERIAL, lightingModel: C.LightingModel.UNLIT, uniforms, fragmentShaderText: GLSL });
@@ -112,7 +131,13 @@ export function creerNeige(C, origine) {
       step(t0 + (ms ? 0 : 1));
     },
     set(k, v) { shader.setUniform(k, v); },
-    geoide(v) { shader.setUniform('u_geoide', v); }
+    geoide(v) { shader.setUniform('u_geoide', v); },
+    /* exposition : texture de la station (data/expo_<id>.png), décalages par secteur (m), rayon couvert (m) */
+    exposition(url, dec, rayon) {
+      shader.setUniform('u_expoTex', new C.TextureUniform({ url, minificationFilter: C.TextureMinificationFilter.LINEAR, magnificationFilter: C.TextureMagnificationFilter.LINEAR }));
+      shader.setUniform('u_dec0', new C.Cartesian4(dec[0], dec[1], dec[2], dec[3])); shader.setUniform('u_dec1', new C.Cartesian4(dec[4], dec[5], dec[6], dec[7]));
+      shader.setUniform('u_expoR', rayon);
+    }
   };
   return api;
 }
