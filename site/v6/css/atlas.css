@@ -737,3 +737,12 @@ body.asking .tl .ticks span{font-size:9.5px;letter-spacing:-.2px}
 .legend .lsurf b{display:inline}
 body:not([data-mode=comparer]) .legend{max-height:calc(100vh - 470px);overflow-y:auto}
 @media(min-height:900px){body:not([data-mode=comparer]) .legend{max-height:calc(100vh - 430px)}}
+
+/* v6.3 : exposition des versants (nord / sud) */
+.xns{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08);font-size:12px}
+.xns .m{flex-basis:100%;font-size:11px}
+.xns .xn b{color:#7cc4ff}.xns .xs b{color:#ff9f5a}
+.lexpo{border-left:3px solid #7cc4ff;padding:6px 8px;background:rgba(124,196,255,.07);border-radius:4px;margin:0 0 8px}
+.xbadge{float:right;font-size:11px;opacity:.85;margin-left:6px}
+.xbadge i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
+.xbadge i.xn{background:#7cc4ff}.xbadge i.xs{background:#ff9f5a}

@@ -4,7 +4,7 @@ window.A = (function () {
   A.YEARS = []; A.NY = 54; A.PER = ['2021-2040', '2041-2060', '2081-2100']; A.PL = ['2030', '2050', '2090'];
   A.CFG = Object.assign({ assistant: '' }, window.ALPES_CFG || {});
   A.S = { expert: false, lisse: true, frise: 'climat', vue: 'rideau', mode: 'explorer', var: 'jours', rep: 'abs', scn: 'RCP8.5', stat: 'moy', seuil: 100, ti: 57, dep: '73', alt: 1800, pvar: 'jours', op: .72, is3d: true,
-    layers: { img: true, data: true, seuil: true, perte: true, attenue: true, relief: true, deps: true, villes: true, stations: true, sommets: true, hydro: true, frontieres: true, expo: false }, station: null, cmpStations: [] };
+    layers: { img: true, data: true, seuil: true, perte: true, attenue: true, relief: true, deps: true, villes: true, stations: true, sommets: true, hydro: true, frontieres: true, expo: true }, station: null, cmpStations: [] };
   const subs = [];
   A.on = f => subs.push(f);
   A.set = (patch, src) => { Object.assign(A.S, patch); subs.forEach(f => f(patch, src)); };
@@ -96,6 +96,9 @@ window.A = (function () {
     const v = (D[A.EXPO_DIR[i]] ?? 0) * (1 - f) + (D[A.EXPO_DIR[j]] ?? 0) * f, w = Math.min(1, (pente - 5) / 10);
     return v * w * w * (3 - 2 * w);
   };
+  // jours de neige estimés pour un versant nord / sud à l'altitude alt (profil du département décalé)
+  A.expoNS = (code, vals, alt) => { const s = A.expoSec(code), alts = A.byCode[code].alts; if (!s) return null; const i = alts.indexOf(alt); if (i < 0) return null;
+    const f = dz => A.profShift(alts, vals, dz)[i]; return { n: f(s.decalage_retenu.N), s: f(s.decalage_retenu.S), dN: s.decalage_retenu.N, dS: s.decalage_retenu.S, sec: s }; };
   A.expoDir = az => A.EXPO_DIR[Math.round((((az % 360) + 360) % 360) / 45) % 8];
   // profil d'un département décalé : valeur à l'altitude z + décalage (raccord linéaire entre tranches, sans extrapolation)
   A.profShift = (alts, vals, dz) => alts.map(a => { const z = a + dz; if (z < alts[0] || z > alts[alts.length - 1]) return null;

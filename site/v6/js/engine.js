@@ -104,6 +104,11 @@ window.E = (function () {
     const per = pers[pers.length - 1];
     const parts = scns.map(s => { const c = cell(main, E.k(s, per)); return `<b>${fmt(v, c.x)}</b> avec ${scnL(s)} (${fmtD(v, c.d)}${c.p != null ? `, ${sg(R.pc(c.p))} %` : ''})`; });
     let html = `<p>À ${nf(main)} m ${esc(E.dans(P))}, on comptait en moyenne <b>${fmt(v, r0)}</b> ${v === 'jours' ? 'de neige au sol par an ' : ''}à la ${gl('reference', 'fin du XXᵉ siècle (1986-2005)')}. Pour ${perL(per)}, la moyenne des simulations donne ${parts.join(' et ')}.${P.type === 'dep' ? dispTxt(P, v, E.k(scns[scns.length - 1], per), main) : ''}</p>`;
+    // exposition (estimation fondée sur Sentinel-2) : versant nord / sud, pour un département et les jours de neige
+    if (v === 'jours' && P.type === 'dep' && A.EXPO && A.S.layers.expo) {
+      const s2 = scns[scns.length - 1], prof = k => A.byCode[P.code].alts.map(a => E.pv(P, 'jours', k, a)), x0 = A.expoNS(P.code, prof(HK), main), x1 = A.expoNS(P.code, prof(E.k(s2, per)), main);
+      if (x0 && x1) html += `<p>Selon l'exposition (estimation d'après les observations Sentinel-2) : à ${nf(main)} m, un versant nord passerait de ${fmt(v, x0.n)} à <b>${fmt(v, x1.n)}</b> et un versant sud de ${fmt(v, x0.s)} à <b>${fmt(v, x1.s)}</b> (${scnL(s2)}, ${perL(per)}).</p>`;
+    }
     if (v === 'neige') html += `<p class="m">En neige fraîche, ${fmt(v, r0)} d'eau représentent ${A.cmTxt(r0)} sur l'hiver (hypothèse de densité 70 à 130 kg/m³). Ce cumul n'est pas la hauteur de neige au sol.</p>`;
     if (alts.length > 1 || pers.length > 1) {
       html += `<table class="tb"><tr><th>Altitude</th><th>1986-2005</th>${pers.flatMap(p => scns.map(s => `<th>${p.slice(0, 4) === '2021' ? '2030' : p.slice(0, 4) === '2041' ? '2050' : '2090'} · ${s.slice(3)}</th>`)).join('')}</tr>${alts.map(a => `<tr><td>${nf(a)} m</td><td>${fmtT(v, E.pv(P, v, HK, a))}</td>${pers.flatMap(p => scns.map(s => { const c = cell(a, E.k(s, p)); return `<td>${fmtT(v, c.x)}<br><span class="m">${fmtD(v, c.d)}</span></td>`; })).join('')}</tr>`).join('')}</table>
