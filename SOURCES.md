@@ -41,3 +41,8 @@ Ces données n'étaient pas accessibles depuis l'environnement de calcul. Elles 
 - Contour de la France pour la découpe des orthophotos : `09_v4_france.py` (ADMIN EXPRESS COG, régions métropolitaines, restreint à 4,3-8,3° E × 42,8-47,9° N).
 - Police Inter (SIL Open Font License), servie par Google Fonts.
 - Le drapé climatique utilise toujours et seulement le jeu C3S sis-tourism-snow-indicators et le MNT GLO-30 de la v3.
+
+## Ajouts de la v6.2 (exposition des versants)
+- Copernicus Sentinel-2 L2A (ESA), couche SCL 20 m, avril 2018-juillet 2025, bucket public sentinel-cogs (registre AWS Open Data). Contient des données Copernicus Sentinel modifiées 2018-2025.
+- ESA WorldCover 10 m 2021 v200 (© ESA WorldCover project 2021 / données Copernicus Sentinel 2021, traitées par le consortium ESA WorldCover), CC BY 4.0, bucket esa-worldcover (AWS).
+- Copernicus DEM GLO-30 (déjà cité).

@@ -3,7 +3,7 @@
    La neige est une illustration fondée sur les données départementales (C3S), pas une prévision locale. */
 import { ION, ASSET_GOOGLE, CESIUM } from './config.js';
 import { charger, periode, altSeuil, tranche, VARS, FUT, SCN, SEUILS, nf, sg, saison } from './donnees.js';
-import { creerNeige } from './neige.js';
+import { creerNeige } from './neige.js?v=2';
 import { STATIONS } from './lieux.js';
 
 // station choisie dans l'adresse (#station=valthorens…), Chamonix par défaut
@@ -19,8 +19,8 @@ const ORDRE = ['c1', 'c2', 'hist', 'f2030', 'f2050', 'f2090'];
 const COURT = { c1: '1961-1991', c2: '1985-2015', hist: '1986-2005', f2030: '2021-2040', f2050: '2041-2060', f2090: '2081-2100' };
 
 const INSTANT = new URLSearchParams(location.search).has('instant'); // tests automatiques : pas de vol
-const st = { p: 'hist', scn: 'RCP8.5', saison: 45, seuil: 100, neige: true, ligne: false, cmp: false, A: 'hist', B: 'f2090', vue: 'survol', rideau: 0.5 };
-let C, viewer, scene, cam, tileset, neige, M;
+const st = { p: 'hist', scn: 'RCP8.5', saison: 45, seuil: 100, neige: true, ligne: false, expo: true, cmp: false, A: 'hist', B: 'f2090', vue: 'survol', rideau: 0.5 };
+let C, viewer, scene, cam, tileset, neige, M, EXPO = null;
 const sols = {}; // hauteurs du maillage aux points de vue (ellipsoïde)
 
 /* ---------------- chargement ---------------- */
@@ -53,6 +53,12 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('.marque')
     neige = creerNeige(C, STATION.centre);
     neige.geoide(GEOIDE);
     neige.set('u_alt0', M.alts[0]); neige.set('u_nb', M.alts.length);
+    // exposition des versants : décalages observés par Sentinel-2 pour le secteur de la station (scripts 12 à 14)
+    try {
+      const X = await fetch(base + 'data/exposition.json').then(r => r.ok ? r.json() : null), sx = X && X.secteurs[STATION.id];
+      if (sx) { EXPO = sx; neige.exposition(new URL(`data/expo_${STATION.id}.png`, location.href).href, ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'].map(k => sx.decalage_retenu[k] ?? 0), 20000); }
+    } catch (e) { console.warn('exposition', e); }
+    if (!EXPO) $('bExpo').hidden = true;
     tileset.customShader = neige.shader;
     scene.primitives.add(tileset);
     construireInterface();
@@ -139,6 +145,7 @@ function appliquer(ms = 1700) {
   neige.set('u_seuil', st.seuil);
   neige.set('u_neige', st.neige ? 1 : 0);
   neige.set('u_ligne', st.ligne ? 1 : 0);
+  neige.set('u_expo', st.expo && EXPO ? 1 : 0);
   const lA = limiteDe(PA), lB = limiteDe(PB);
   neige.set('u_limA', lA.alt ?? -1); neige.set('u_limB', st.cmp ? (lB.alt ?? -1) : -1);
   neige.set('u_rideau', st.cmp ? st.rideau : 0);
@@ -166,6 +173,10 @@ function panneau(P) {
     d = `<p class="d"><b class="${dd > 0 ? 'up' : 'dn'}">${sg(Math.round(dd / 10) * 10)} m</b> par rapport à ${P.refNom} (${nf(Math.round(LR.alt / 10) * 10)} m)</p>`;
   } else if (estRef) d = `<p class="d">Période de référence ${P.fam === 'u' ? 'du passé reconstitué' : 'des simulations'}.</p>`;
   if (L.croisements > 1) d += `<p class="d">Profil irrégulier : le seuil est franchi ${L.croisements} fois le long de la pente (moyenne départementale par tranche).</p>`;
+  if (EXPO && st.expo && L.alt != null && L.statut !== 'sous_min' && L.statut !== 'non_durable') {
+    const dN = EXPO.decalage_retenu.N, dS = EXPO.decalage_retenu.S, r10 = x => nf(Math.round(x / 10) * 10);
+    d += `<p class="d expo">Selon l’exposition (estimation) : ≈ <b>${r10(L.alt - dN)} m</b> en versant nord, ≈ <b>${r10(L.alt - dS)} m</b> en versant sud.</p>`;
+  }
   $('pLimite').innerHTML = `<span class="k">Neige durable (au moins ${st.seuil} jours de neige au sol)${L.alt != null && L.statut !== 'sous_min' ? ' au-dessus de' : ''}</span>${v}${d}`;
   profilSVG(P, R, L);
   const ri = h => tranche(M.alts, h).i;
@@ -234,13 +245,14 @@ function construireInterface() {
   // outils
   $('bNeige').onclick = () => { st.neige = !st.neige; bascule('bNeige', st.neige); appliquer(500); };
   $('bLigne').onclick = () => { st.ligne = !st.ligne; bascule('bLigne', st.ligne); appliquer(0); };
+  $('bExpo').onclick = () => { st.expo = !st.expo; bascule('bExpo', st.expo); appliquer(0); };
   $('bComparer').onclick = () => comparer(!st.cmp);
   $('bCinema').onclick = () => cinema(!document.body.classList.contains('cinema'));
   $('bLire').onclick = () => lecture ? arreterLecture() : lire();
   $('bMethode').onclick = () => { $('methodeTxt').innerHTML = methode(); $('methode').showModal(); };
   $('bEcran').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   $('bMarche').onclick = () => marche(!marcheOn);
-  bascule('bNeige', st.neige); bascule('bLigne', st.ligne);
+  bascule('bNeige', st.neige); bascule('bLigne', st.ligne); bascule('bExpo', st.expo);
   if (st.cmp) comparer(true, true);
   // rideau
   const rd = $('rideau');
@@ -418,6 +430,7 @@ function clavier(e) {
   if (k === 'escape') { if (marcheOn) marche(false); if (document.body.classList.contains('cinema')) cinema(false); return; }
   if (k === 'n') $('bNeige').click();
   else if (k === 'l') $('bLigne').click();
+  else if (k === 'e' && !$('bExpo').hidden) $('bExpo').click();
   else if (k === 'c') $('bComparer').click();
   else if (k === 'f') $('bEcran').click();
   else if (k === ' ') { e.preventDefault(); $('bCinema').click(); }
@@ -494,6 +507,7 @@ function ecrireHash() {
   if (st.cmp) h.set('cmp', st.A + ',' + st.B);
   if (st.ligne) h.set('limite', 1);
   if (!st.neige) h.set('neige', 0);
+  if (!st.expo) h.set('expo', 0);
   history.replaceState(null, '', '#' + h.toString());
 }
 function lireHash() {
@@ -504,7 +518,7 @@ function lireHash() {
   if (SEUILS.includes(+h.get('seuil'))) st.seuil = +h.get('seuil');
   if (h.get('saison')) st.saison = Math.max(0, Math.min(53, +h.get('saison') - 1961));
   if (h.get('cmp')) { const [a, b] = h.get('cmp').split(','); if (ORDRE.includes(a) && ORDRE.includes(b)) { st.cmp = true; st.A = a; st.B = b; } }
-  st.ligne = h.get('limite') === '1'; st.neige = h.get('neige') !== '0';
+  st.ligne = h.get('limite') === '1'; st.neige = h.get('neige') !== '0'; st.expo = h.get('expo') !== '0';
 }
 
 /* ---------------- méthode ---------------- */
@@ -522,12 +536,15 @@ function methode() {
   <li>On lit le nombre de jours de neige au sol de la tranche de 100 m ; entre deux tranches, la valeur passe linéairement d’un centre à l’autre pour éviter des marches de 100 m. Au-dessus de ${nf(M.alts[M.alts.length - 1])} m, la valeur de cette tranche, la plus haute du jeu, est reprise telle quelle (pas d’extrapolation).</li>
   <li>La neige couvre à moitié là où la tranche atteint le seuil de <b>${st.seuil} jours</b> (neige durable), entièrement au-delà d’environ ${st.seuil + 45} jours, pas du tout sous ${st.seuil - 55} jours. Un bruit de quelques dizaines de mètres dessine un bord naturel. Les parois quasi verticales gardent un peu moins de neige ; en forêt, le sol reste en partie sombre. Ces trois règles sont des choix de rendu, pas des données.</li>
   <li>La limite affichée est l’altitude la plus basse au-dessus de laquelle toutes les tranches atteignent le seuil, interpolée entre deux tranches (indicateur E de l’atlas). Quand le profil départemental est irrégulier, des bandes de neige partielle peuvent apparaître sous la limite : elles reflètent les données, pas le terrain.</li></ul>
+  <h3>L’exposition des versants (bouton « Versants »)</h3>
+  ${EXPO ? `<ul><li><b>Mesure réelle</b> : sur ${esc(EXPO.nom)} (carré de 30 km × 30 km), toutes les images Sentinel-2 des hivers 2018-2019 à 2024-2025 (${nf(EXPO.dates)} dates) ont été classées neige / pas neige à 20 m, puis croisées avec l’altitude et l’orientation du relief (MNT Copernicus GLO-30 ; forêts, bâti et eau exclus, ESA WorldCover). Résultat : à altitude égale, un versant nord garde la neige comme un terrain ${nf(EXPO.decalage_retenu.N)} m plus haut, un versant sud la perd comme un terrain ${nf(-EXPO.decalage_retenu.S)} m plus bas (médiane entre 1 500 et 3 000 m).</li>
+  <li><b>Estimation</b> : la neige illustrée lit les jours de neige du jeu C3S à cette altitude « équivalente » (altitude + décalage de l’orientation du point, effet nul sur les replats). On suppose que le décalage mesuré aujourd’hui (neige de toute épaisseur) vaut aussi pour les jours avec au moins 30 cm et pour le climat futur. La limite tracée suit elle aussi l’exposition ; le chiffre du panneau reste celui du jeu, avec l’estimation nord / sud en dessous.</li></ul>` : '<p>Données d’exposition indisponibles.</p>'}
   <h3>Ce que l’image ne dit pas</h3>
-  <p>Elle ne montre ni l’enneigement d’un jour donné, ni l’effet de l’exposition, du vent ou des avalanches, ni la neige de culture des pistes. Une moyenne départementale par tranche lisse les contrastes entre versants. L’atlas complet détaille la méthode : <a href="../v6/#methode">espace Méthode</a>.</p>
+  <p>Elle ne montre ni l’enneigement d’un jour donné, ni l’effet du vent ou des avalanches, ni la neige de culture des pistes. L’effet de l’exposition est une estimation fondée sur des observations récentes, pas une simulation par versant. L’atlas complet détaille la méthode : <a href="../v6/#methode">espace Méthode</a>.</p>
   <h3>Seuil de neige durable</h3>
   <p><label>Seuil : <select id="mSeuil">${SEUILS.map(s => `<option ${s === st.seuil ? 'selected' : ''} value="${s}">${s} jours</option>`).join('')}</select></label> (100 jours par défaut, comme dans l’atlas : environ trois mois de neige au sol).</p>
   <h3>Crédits</h3>
-  <p>Données climatiques : Copernicus Climate Change Service (C3S), licence Copernicus. Relief et images : Google (Photorealistic 3D Tiles), via Cesium ion. Moteur : CesiumJS 1.148.1 (Apache 2.0). Altitudes des sommets : IGN.</p>`;
+  <p>Données climatiques : Copernicus Climate Change Service (C3S), licence Copernicus. Exposition : Copernicus Sentinel-2 (ESA), Copernicus DEM GLO-30, ESA WorldCover 2021. Relief et images : Google (Photorealistic 3D Tiles), via Cesium ion. Moteur : CesiumJS 1.148.1 (Apache 2.0). Altitudes des sommets : IGN.</p>`;
 }
 document.addEventListener('change', e => { if (e.target.id === 'mSeuil') { st.seuil = +e.target.value; appliquer(900); } });
 // accès pour les tests automatiques et la console

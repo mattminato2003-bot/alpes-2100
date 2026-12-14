@@ -131,6 +131,8 @@ window.U = (function () {
     if (A.S.cut) it.push(`<span><i class="lgl y"></i>tracé de la coupe topographique</span>`);
     return it.length ? `<details class="geo" ${geoOpen ? 'open' : ''}><summary>Repères de la carte</summary><div class="lg2">${it.join('')}</div></details>` : '';
   };
+  const expoMoy = k => { const v = Object.values(A.EXPO.secteurs).map(s => s.decalage_retenu[k]).filter(x => x != null); return Math.round(v.reduce((a, b) => a + b, 0) / v.length / 10) * 10; };
+  U.expoMoy = expoMoy;
   U.legend = () => {
     const S0 = A.S, c = S0.mode === 'comparer' && S0.cmp;
     let h;
@@ -144,7 +146,9 @@ window.U = (function () {
     }
     const ti = c ? c.A.ti : S0.ti;
     $('legend').classList.toggle('two', !!(c && c.vue !== 'diff' && !(c.A.var === c.B.var && c.A.rep === c.B.rep)));
-    $('legend').innerHTML = h + geoItems() + `<details class="warn"><summary>Comment lire cette carte</summary>${c && c.vue === 'diff' ? 'Chaque tranche montre la valeur de droite moins celle de gauche, pour la même variable et la même source. ' : ''}${A.esc(A.tSub(ti))}. Chaque point du relief reçoit la valeur de sa ${A.gl('tranche', 'tranche de 100 m')} dans son département : ce n'est ni une mesure locale ni une image de la neige à une date. Le relief affiché (modèles nationaux 1 à 10 m) est plus fin que les données climatiques. Les hachures n'apparaissent que pour des moyennes climatiques ou entre les deux situations comparées ; elles se désactivent dans Couches. Les surfaces additionnent les pixels du MNT Copernicus (90 m) dont la tranche atteint le seuil : un ordre de grandeur, pas une cartographie locale. Sous les données, l'image satellite est atténuée (désaturée) pour que les glaciers d'été ne se confondent pas avec la légende ; elle retrouve ses couleurs quand l'opacité des données descend à 0 %.</details>`;
+    const exOn = A.EXPO && S0.layers.expo && (c ? c.A.var === 'jours' || c.B.var === 'jours' : S0.var === 'jours');
+    const exNote = exOn ? `<p class="lq lexpo"><b>Exposition prise en compte (estimation).</b> Sur chaque versant, les jours de neige sont lus à l'altitude « équivalente » observée par Sentinel-2 (2018-2025) : un versant nord garde la neige comme un terrain ≈ ${A.nf(expoMoy('N'))} m plus haut, un versant sud la perd comme un terrain ≈ ${A.nf(-expoMoy('S'))} m plus bas. Les surfaces et altitudes de seuil chiffrées restent celles du jeu de données, sans exposition.</p>` : '';
+    $('legend').innerHTML = h + exNote + geoItems() + `<details class="warn"><summary>Comment lire cette carte</summary>${c && c.vue === 'diff' ? 'Chaque tranche montre la valeur de droite moins celle de gauche, pour la même variable et la même source. ' : ''}${A.esc(A.tSub(ti))}. Chaque point du relief reçoit la valeur de sa ${A.gl('tranche', 'tranche de 100 m')} dans son département : ce n'est ni une mesure locale ni une image de la neige à une date. Le relief affiché (modèles nationaux 1 à 10 m) est plus fin que les données climatiques. Les hachures n'apparaissent que pour des moyennes climatiques ou entre les deux situations comparées ; elles se désactivent dans Couches. Les surfaces additionnent les pixels du MNT Copernicus (90 m) dont la tranche atteint le seuil : un ordre de grandeur, pas une cartographie locale. Sous les données, l'image satellite est atténuée (désaturée) pour que les glaciers d'été ne se confondent pas avec la légende ; elle retrouve ses couleurs quand l'opacité des données descend à 0 %.</details>`;
     const g = $('legend').querySelector('details.geo'); if (g) g.ontoggle = () => { geoOpen = g.open; if (g.open) g.scrollIntoView({ block: 'nearest' }); };
   };
   // v6 : anime la remontée du seuil ; chaque étape attend que la carte soit à jour
@@ -321,10 +325,16 @@ window.U = (function () {
     if (!q || q.h == null) return A.untip();
     const R = q.r, hm = q.h;
     if (R < 1 || R > 6) { A.tip(e, `<b>${R === 8 ? 'Lac ou cours d\'eau' : R === 7 ? 'Hors zone d\'étude' : 'Mer'}</b>${R ? `<br>${A.nf(hm)} m <span class="m">(MNT GLO-30)</span>` : ''}`); return; }
-    const d = A.DEPS[R - 1], band = q.band, i = A.ai(d.code, band), head = `<b>${A.esc(d.nom)}</b> · ${A.nf(hm)} m <span class="m">(MNT GLO-30)</span><br>`;
-    if (i < 0) return A.tip(e, head + `<span class="m">Tranche ${A.nf(band)} m absente du jeu de données</span>`);
+    const d = A.DEPS[R - 1], band = q.band, head = `<b>${A.esc(d.nom)}</b> · ${A.nf(hm)} m <span class="m">(MNT GLO-30)</span><br>`;
+    // exposition : altitude équivalente du versant (estimation), seulement pour les jours de neige
+    const dzE = A.EXPO && S.layers.expo ? A.expoShift(d.code, q.az, q.pente) : 0, bandE = Math.round((hm + dzE) / 100) * 100;
+    const bandOf = st => A.expoOn(st) ? bandE : band, expoTxt = () => q.pente > 5 ? `Versant ${A.EXPO_NOM[A.expoDir(q.az)]}, pente ${A.nf(q.pente)}° : se comporte comme un terrain à ${A.nf(Math.round((hm + dzE) / 10) * 10)} m (${A.sg(Math.round(dzE / 10) * 10)} m, d'après Sentinel-2). Estimation.` : 'Replat : pas d\'effet d\'exposition.';
+    const usesE = S.mode === 'comparer' && S.cmp ? (S.cmp.A.var === 'jours' || S.cmp.B.var === 'jours') && A.EXPO && S.layers.expo : A.expoOn(S);
+    const ex = usesE ? `<br><span class="m">${A.esc(expoTxt())}</span>` : '';
+    const i = A.ai(d.code, bandOf(S));
+    if (i < 0) return A.tip(e, head + `<span class="m">Tranche ${A.nf(bandOf(S))} m absente du jeu de données</span>` + ex);
     const lab = st => `${A.tLabel(st.ti, st.lisse && A.isSeason(st.ti) && st.ti >= 9)}${A.isFut(st.ti) ? ' · ' + A.SCNC[st.scn] : ''}`;
-    const line = st => { const V = A.VARS[st.var], raw = A.raw(d.code, st.var, st.ti, i, st.scn, st.stat, st.lisse), v = A.val(d.code, st.var, st.ti, i, st.rep, st.scn, st.stat, st.lisse);
+    const line = st => { const i = A.ai(d.code, bandOf(st)), V = A.VARS[st.var], raw = i < 0 ? null : A.raw(d.code, st.var, st.ti, i, st.scn, st.stat, st.lisse), v = i < 0 ? null : A.val(d.code, st.var, st.ti, i, st.rep, st.scn, st.stat, st.lisse);
       return { raw, V, txt: `${A.esc(V.court)} : <b>${A.nf(raw, V.d)} ${A.esc(V.u)}</b>${st.rep !== 'abs' && v != null ? ` <span class="m">(écart ${st.rep === 'pct' ? A.sg(v) + ' %' : A.sg(v, V.d) + ' ' + V.u})</span>` : ''}` }; };
     const c = S.mode === 'comparer' && S.cmp;
     if (c) {
@@ -333,10 +343,10 @@ window.U = (function () {
       const dv = same && la.raw != null && lb.raw != null ? lb.raw - la.raw : null;
       return A.tip(e, head + `<span class="m">Gauche · ${A.esc(lab(a))}</span><br>${la.txt}<br><span class="m">Droite · ${A.esc(lab(b))}</span><br>${lb.txt}` +
         (same ? `<br>Différence droite − gauche : <b>${A.sg(dv, la.V.d)} ${A.esc(la.V.u)}</b>` : '<br><span class="m">Deux variables différentes : pas de différence calculée.</span>') +
-        `<br><span class="m">Tranche ${A.nf(band)} m du département. Spatialisation indicative.</span>`);
+        `<br><span class="m">Tranche ${A.nf(band)} m du département. Spatialisation indicative.</span>` + ex);
     }
     const l = line(S);
-    A.tip(e, head + l.txt + `<br><span class="m">Tranche ${A.nf(band)} m du département, ${A.esc(lab(S))}. Spatialisation indicative.</span>`);
+    A.tip(e, head + l.txt + `<br><span class="m">Tranche ${A.nf(bandOf(S))} m du département, ${A.esc(lab(S))}. Spatialisation indicative.</span>` + ex);
   };
   U.click = e => {
     if (U.cutMode) return U.cutClick(e);

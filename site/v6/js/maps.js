@@ -64,13 +64,30 @@ window.M = (function () {
   // indice (département x 64 + tranche) par pixel pour une tuile de n'importe quel zoom ; au-delà du zoom 11,
   // l'altitude est interpolée de façon bilinéaire dans la tuile z11 parente (les limites de tranches suivent le relief).
   const code = (d, h) => d >= 1 && d <= 6 ? d * 64 + Math.max(0, Math.min(63, Math.round(h / 100))) : d === 7 ? 7 * 64 : 0;
-  function indexTile(z, x, y) {
-    const k = z + '/' + x + '/' + y; let p = idxCache.get(k); if (p) return p;
+  /* exposition des versants : pente et azimut de descente lus sur le relief GLO-30 de la tuile (différences centrées),
+     puis altitude « équivalente » = altitude + décalage observé par Sentinel-2 pour cette exposition (A.expoShift).
+     Calculé une fois par tuile décodée. */
+  const mpp = (z, y) => { const n = Math.PI - 2 * Math.PI * (y + .5) / 2 ** z; return 40075016.686 * Math.cos(Math.atan(Math.sinh(n))) / (2 ** z * TS); };
+  // pas de 2 pixels au zoom 11 (≈ 55 m de part et d'autre) : orientation du versant, pas du moindre ressaut
+  function slopeAt(T, i, px) {
+    const H = T.H, s = T.z >= 11 ? 2 : 1, x = i % TS, y = (i / TS) | 0, x0 = Math.max(0, x - s), x1 = Math.min(TS - 1, x + s), y0 = Math.max(0, y - s), y1 = Math.min(TS - 1, y + s);
+    const gx = (H[y * TS + x1] - H[y * TS + x0]) / (((x1 - x0) || 1) * px), gy = (H[y1 * TS + x] - H[y0 * TS + x]) / (((y1 - y0) || 1) * px); // gy : vers le sud
+    return { az: (Math.atan2(-gx, gy) * 180 / Math.PI + 360) % 360, pente: Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI };
+  }
+  M.slopeAt = slopeAt;
+  function expoH(T) {
+    if (T.He) return T.He;
+    const n = TS * TS, He = new Float32Array(n), px = mpp(T.z, T.y), codes = A.DEPS.map(d => d.code);
+    for (let i = 0; i < n; i++) { const d = T.D[i]; He[i] = T.H[i]; if (d >= 1 && d <= 6) { const g = slopeAt(T, i, px); He[i] += A.expoShift(codes[d - 1], g.az, g.pente); } }
+    return (T.He = He);
+  }
+  function indexTile(z, x, y, expo) {
+    const k = z + '/' + x + '/' + y + (expo ? 'e' : ''); let p = idxCache.get(k); if (p) return p;
     p = (async () => {
       let zs = Math.min(z, TJ.maxzoom), dz = z - zs, sx = x >> dz, sy = y >> dz, T = await decode(zs, sx, sy);
       if (!T && zs === TJ.maxzoom) { zs--; dz++; sx >>= 1; sy >>= 1; T = await decode(zs, sx, sy); } // hors zone d'étude : pas de z11
       if (!T) return null;
-      const out = new Uint16Array(TS * TS), Hs = T.H, D = T.D;
+      const out = new Uint16Array(TS * TS), Hs = expo ? expoH(T) : T.H, D = T.D;
       if (!dz) { for (let i = 0; i < out.length; i++) out[i] = code(D[i], Hs[i]); return out; }
       const n = 1 << dz, s = 1 / n, ox = (x - (sx << dz)) * TS / n, oy = (y - (sy << dz)) * TS / n, L = TS - 1;
       for (let py = 0, i = 0; py < TS; py++) {
@@ -94,8 +111,8 @@ window.M = (function () {
       const T = p && p.__v; if (!T) continue;
       const u = Math.min(TS - 1.001, Math.max(0, (fx - x) * TS - .5)), v = Math.min(TS - 1.001, Math.max(0, (fy - y) * TS - .5)), x0 = u | 0, y0 = v | 0, wx = u - x0, wy = v - y0, Hs = T.H;
       const h = (Hs[y0 * TS + x0] * (1 - wx) + Hs[y0 * TS + x0 + 1] * wx) * (1 - wy) + (Hs[(y0 + 1) * TS + x0] * (1 - wx) + Hs[(y0 + 1) * TS + x0 + 1] * wx) * wy;
-      const r = T.D[Math.round(v) * TS + Math.round(u)];
-      return { h, r, band: Math.round(h / 100) * 100, z };
+      const ii = Math.round(v) * TS + Math.round(u), r = T.D[ii], g = slopeAt(T, ii, mpp(z, y));
+      return { h, r, band: Math.round(h / 100) * 100, z, az: g.az, pente: g.pente };
     }
     return null;
   };
@@ -156,7 +173,7 @@ window.M = (function () {
       if (cur) { const j = A.raw(d.code, 'jours', cur.ti, i, cur.scn, cur.stat, st.diff ? false : cur.lisse); above[d.idx * 64 + b] = j != null && j >= st.seuil ? 2 : 1; }
       if (R) { const r = A.raw(d.code, 'jours', R.ti, i, R.scn, R.stat || 'moy', false); refAb[d.idx * 64 + b] = r != null && r >= st.seuil ? 2 : 1; }
     }));
-    return { lut, above, iso: Ln.iso, ref: Ln.iso && R ? refAb : null, lost: Ln.lost && R ? refAb : null };
+    return { lut, above, iso: Ln.iso, ref: Ln.iso && R ? refAb : null, lost: Ln.lost && R ? refAb : null, expo: A.expoOn(st) };
   }
   // nouvel état climatique -> nouvelle palette, puis rechargement en fondu de la couche climatique de la vue
   // v6 : on garde 48 versions et jamais celles qu'une vue affiche ou attend (des changements rapides vidaient des tuiles)
@@ -169,7 +186,7 @@ window.M = (function () {
     return v;
   };
   async function climTile(v, z, x, y) {
-    const P = luts.get(v), idx = await indexTile(z, x, y);
+    const P = luts.get(v), idx = await indexTile(z, x, y, P && P.expo);
     const img = new ImageData(TS, TS);
     if (idx && P) {
       const u = new Uint32Array(img.data.buffer), lut = P.lut, ab = P.above;

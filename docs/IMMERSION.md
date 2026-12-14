@@ -32,7 +32,7 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 - Les images Google sont prises hors de l'hiver : glaciers et névés de l'image restent visibles quelle que soit la période.
 - De près (au sol, en forêt, en ville), le maillage Google « fond » les arbres et les bâtiments ; les vues au sol sont donc
   placées sur des belvédères dégagés, et les vues de village quelques centaines de mètres au-dessus du sol.
-- Moyenne départementale par tranche : pas d'effet d'exposition, de vent ni de neige de culture. Le profil de la Haute-Savoie
+- Moyenne départementale par tranche : pas de vent ni de neige de culture ; l'exposition n'est qu'estimée (bouton « Versants », voir plus bas). Le profil de la Haute-Savoie
   est irrégulier en fin de siècle (RCP8.5) : des bandes de neige partielle apparaissent sous la limite, elles viennent des données.
 - Vérifié dans Chromium avec rendu WebGL logiciel (SwiftShader, ≈ 1 image/s) en 1366×768 et 1920×1080 : la fluidité réelle
   dépend de la carte graphique.
@@ -53,3 +53,15 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 - Isola 2000 : la tranche la plus haute des Alpes-Maritimes est 2 500 m ; au-dessus (crêtes jusqu'à ≈ 2 900 m), la
   valeur de 2 500 m est reprise. En 2081-2100 (RCP8.5), aucune tranche n'atteint 100 jours : la page affiche « nulle part ».
 - Captures : `docs/captures_immersion/6_` à `10_`.
+
+## Exposition des versants (2026-12-14)
+
+- Bouton « Versants » (touche E), actif par défaut ; `expo=0` dans l'adresse le coupe.
+- Mesure réelle : scripts `12_exposition_s2.py` et `13_exposition_synthese.py` (Sentinel-2 L2A, 2018-2025, voir
+  `docs/METHODE_CALCULS.md` § 10). Chaque station utilise les décalages de son secteur (`site/data/exposition.json`).
+- Texture `site/immersion/data/expo_<station>.png` (script `14_exposition_textures.py`) : 40 km × 40 km autour du centre
+  ENU de la station, 40 m par pixel, MNT GLO-30 lissé ; R, G = w·sin(azimut), w·cos(azimut). Le nuanceur reconstitue
+  l'orientation et lit les jours du jeu C3S à l'altitude + décalage. Hors de la texture, aucun effet.
+- La limite tracée suit l'altitude équivalente ; le chiffre du panneau reste celui du jeu, avec en dessous l'estimation
+  pour un versant nord et un versant sud (limite − décalage).
+- `?debug=2` colore le décalage (bleu : nord, gardé plus longtemps ; orange : sud).

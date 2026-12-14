@@ -54,3 +54,32 @@ Chaque pixel du relief reçoit la valeur de la tranche de 100 m de son départem
 ## 9. Limites
 
 Neige naturelle seulement ; un point de calcul par tranche et par département ; quantiles mêlant variabilité interannuelle et dispersion entre modèles ; unité de la neige tombée à confirmer dans les métadonnées NetCDF ; surfaces par paliers de tranches entières.
+
+## 10. Exposition des versants (v6.2, 2026-12-14)
+
+Le jeu C3S ne distingue pas les versants. Mesure ajoutée (observation, pas simulation) :
+
+- Données : Copernicus Sentinel-2 L2A (bucket public `sentinel-cogs`, AWS), couche SCL à 20 m, toutes les acquisitions
+  d'avril 2018 à juillet 2025 (la SCL n'est pas disponible dans ce bucket avant avril 2018) ; Copernicus DEM GLO-30 ;
+  ESA WorldCover 2021 v200.
+- Six secteurs de 30 km × 30 km, un par département : Chamonix (74), Val Thorens (73), L'Alpe d'Huez (38), Serre
+  Chevalier (05), Pra-Loup (04), Isola 2000 (06). Fenêtre décalée de quelques km si nécessaire pour tenir dans une tuile.
+- Classes : tranche de 100 m × exposition (N, NE, E, SE, S, SO, O, NO ; azimut de plus grande pente) ; pentes < 10° à
+  part (replats) ; pentes > 50°, forêts, bâti, eau, cultures exclus. Classe retenue si ≥ 250 pixels (10 ha).
+- Par date : part enneigée = pixels SCL 11 / pixels dégagés (SCL 4, 5, 6, 11) ; nuages, ombres (SCL 2, 3, 8-10) et non
+  classés = absence d'observation. Date retenue pour une classe si ≥ 20 pixels et ≥ 10 % de la classe dégagés.
+- Par année hydrologique (août-juillet) : durée = somme sur 365 jours de la part enneigée raccordée linéairement entre
+  dates ; année écartée si < 25 dates ou trou > 45 jours d'octobre à juin. Moyenne sur 7 années (au moins 5 retenues).
+- Décalage d'altitude équivalente : pour une exposition à l'altitude z, altitude z' où la courbe « toutes expositions »
+  du secteur atteint la même durée ; décalage = z' − z ; valeur retenue = médiane pondérée par la surface entre 1 500 et
+  3 000 m ; même calcul année par année pour la dispersion.
+- Résultats (m) : nord +144 à +222, sud −126 à −278 selon le secteur ; écart nord-sud ≈ 310 à 500 m.
+- Usage (ESTIMATION) : carte v6 (case « Exposition des versants ») et immersion (« Versants ») lisent les jours du jeu
+  C3S à l'altitude + décalage(orientation du point), raccord linéaire entre secteurs d'orientation, effet nul sous 5° de
+  pente et plein au-delà de 15°. Hypothèses : le décalage mesuré pour la neige de toute épaisseur vaut pour les jours
+  ≥ 30 cm, et il ne change pas avec le climat. Température et neige tombée non modifiées.
+- Limites : secteurs et non départements entiers ; neige sous forêt invisible ; ombres d'hiver plus fréquentes au nord
+  (raccord entre dates) ; confusions neige/nuage de la SCL. Référence pour aller plus loin : réanalyse S2M
+  (Météo-France, SAFRAN-Crocus par massif, altitude, pente et orientation, DOI 10.25326/37), non accessible depuis
+  l'environnement de calcul.
+- Fichiers : `site/data/exposition.json`, `data/livrables/exposition_*.csv` (copiés dans `site/data/csv/`).
