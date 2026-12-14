@@ -65,3 +65,9 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 - La limite tracée suit l'altitude équivalente ; le chiffre du panneau reste celui du jeu, avec en dessous l'estimation
   pour un versant nord et un versant sud (limite − décalage).
 - `?debug=2` colore le décalage (bleu : nord, gardé plus longtemps ; orange : sud).
+
+## Accès depuis l'atlas v6 (v6.4)
+- Onglet « Immersion 3D » dans la barre des espaces de la v6 : l'immersion est chargée dans un cadre (même origine, le jeton ion reste valide), avec un onglet par station et un bouton « Retour à la carte » (ou Échap).
+- Adresse directe : `v6/#immersion?station=chamonix|valthorens|alpedhuez|isola`.
+- Sur la carte, le panneau d'une des quatre stations propose « Voir … en immersion 3D ».
+- Dans le cadre, le bouton « Carte » de l'immersion ramène à la carte de l'atlas ; ouverte seule, l'immersion garde son lien « Atlas ».

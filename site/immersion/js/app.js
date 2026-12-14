@@ -30,6 +30,12 @@ function chargerCesium() {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = CESIUM + 'Cesium.js'; s.onload = () => res(window.Cesium); s.onerror = () => rej(new Error('CesiumJS introuvable')); document.head.appendChild(s); });
 }
 lireHash();
+// intégrée dans l'atlas v6 (onglet Immersion 3D) : le bouton de retour ramène la carte de la page parente, sans imbriquer l'atlas
+if (window.parent !== window) {
+  const r = document.querySelector('.retour');
+  if (r) { r.target = '_top'; r.lastChild.textContent = 'Carte'; r.title = 'Revenir à la carte de l\'atlas'; r.onclick = e => { try { if (window.parent.GO) { e.preventDefault(); window.parent.GO('carte'); } } catch (_) { } }; }
+  document.body.classList.add('integre');
+}
 // textes propres à la station, avant tout chargement
 document.title = `${STATION.nom} · Immersion · Alpes 2100`;
 $('nomStation').textContent = STATION.nom; $('vNom').textContent = STATION.nom; $('avDep').textContent = DU_DEP;
