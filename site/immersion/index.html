@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chamonix-Mont-Blanc · Immersion · Alpes 2100</title>
-<meta name="description" content="Immersion 3D photoréaliste à Chamonix-Mont-Blanc : la neige naturelle d'hiver de 1961 à 2100, illustrée sur le relief d'après les données départementales du Climate Data Store (C3S).">
+<title>Immersion · Alpes 2100</title>
+<meta name="description" content="Immersion 3D photoréaliste à Chamonix-Mont-Blanc, Val Thorens, L’Alpe d’Huez et Isola 2000 : la neige naturelle d'hiver de 1961 à 2100, illustrée sur le relief d'après les données départementales du Climate Data Store (C3S).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..700&display=swap" rel="stylesheet">
 <link href="../prototype/lib/cesium-1.148.1/Widgets/widgets.css" rel="stylesheet">
 <link href="css/immersion.css" rel="stylesheet">
 </head>
 <body>
-<div id="scene" aria-label="Vue 3D photoréaliste de la vallée de Chamonix"></div>
+<div id="scene" aria-label="Vue 3D photoréaliste de la station"></div>
 <div id="grade" aria-hidden="true"></div>
 
 <!-- rideau de comparaison -->
@@ -20,7 +20,8 @@
 
 <header class="marque">
   <a class="retour" href="../v6/" title="Revenir à l'atlas Alpes 2100"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Atlas</a>
-  <div class="titre"><b>Chamonix-Mont-Blanc</b><span id="sousTitre">Immersion · la neige d’hiver, de 1961 à 2100</span></div>
+  <div class="titre"><button id="bStation" class="station" aria-haspopup="true" aria-expanded="false"><b id="nomStation"></b><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg></button><span id="sousTitre">Immersion · la neige d’hiver, de 1961 à 2100</span></div>
+  <ul class="menuStations" id="menuStations" hidden></ul>
 </header>
 
 <nav class="outils" aria-label="Outils">
@@ -83,7 +84,7 @@
   </div>
 </div>
 
-<p class="avert" id="avert"><b>Illustration, pas une prévision locale :</b> neige dessinée d’après les moyennes de la Haute-Savoie par tranche de 100 m d’altitude (C3S), sur une image d’été de Google.</p>
+<p class="avert" id="avert"><b>Illustration, pas une prévision locale :</b> neige dessinée d’après les moyennes <span id="avDep"></span> par tranche de 100 m d’altitude (C3S), sur une image d’été de Google.</p>
 
 <div class="survol" id="survol" hidden></div>
 <div class="toast" id="toast" hidden></div>
@@ -91,7 +92,7 @@
 <div class="voile" id="voile">
   <div class="v-centre">
     <p class="v-sur">Alpes 2100 · Immersion</p>
-    <h1>Chamonix-Mont-Blanc</h1>
+    <h1 id="vNom"></h1>
     <p class="v-txt">La neige naturelle d’hiver, de 1961 à 2100, posée sur le relief photographié.</p>
     <div class="v-barre"><i id="vBarre"></i></div>
     <p class="v-etat" id="vEtat">Chargement des données climatiques…</p>

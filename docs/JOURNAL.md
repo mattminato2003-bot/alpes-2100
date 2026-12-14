@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 2026-12-14 — Immersion : Val Thorens, L'Alpe d'Huez, Isola 2000
+- Demande de l'utilisateur après validation de Chamonix (« fais ça pour le reste ») : même espace, sélecteur de station, données du département de chaque station, points de vue, sommets et repères propres. Chamonix inchangée.
+
 ## 2026-12-13 — Immersion Chamonix (site/immersion/)
 - Nouvel espace autonome, demandé par l'utilisateur : CesiumJS 1.148.1 + Google Photorealistic 3D Tiles via Cesium ion (jeton public restreint, offre gratuite), Chamonix seule avant toute généralisation.
 - Neige illustrée par un nuanceur sur le maillage Google, d'après les jours de neige au sol de la Haute-Savoie par tranche de 100 m ; frise réanalyse / simulations, scénarios, rideau de comparaison, panneau des chiffres, 8 points de vue, marche, mode cinéma. Détails : `docs/IMMERSION.md`.

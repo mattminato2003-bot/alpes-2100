@@ -1,7 +1,9 @@
-# Immersion — Chamonix-Mont-Blanc
+# Immersion — Chamonix-Mont-Blanc, Val Thorens, L'Alpe d'Huez, Isola 2000
 
 Adresse une fois fusionné dans `main` : https://mattminato2003-bot.github.io/alpes-2100/immersion/
 En local : `python3 -m http.server -d site 8000`, puis http://localhost:8000/immersion/ (le jeton Cesium ion n'accepte que ce port et github.io).
+
+Station choisie par le menu du titre ou l'adresse : `#station=chamonix` (par défaut), `valthorens`, `alpedhuez`, `isola`.
 
 Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'est modifiée. Il relit `site/data/climat.json`,
 `site/data/indicateurs.json` et la copie locale de CesiumJS 1.148.1 du prototype (`site/prototype/lib/`).
@@ -34,3 +36,20 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
   est irrégulier en fin de siècle (RCP8.5) : des bandes de neige partielle apparaissent sous la limite, elles viennent des données.
 - Vérifié dans Chromium avec rendu WebGL logiciel (SwiftShader, ≈ 1 image/s) en 1366×768 et 1920×1080 : la fluidité réelle
   dépend de la carte graphique.
+
+## Stations (2026-12-14)
+
+| Station | Département (tranches) | Géoïde retenu | Points de vue |
+| --- | --- | --- | --- |
+| Chamonix-Mont-Blanc | Haute-Savoie (600-3 100 m) | 50,5 m (lacs d'Annecy et Léman) | 8 |
+| Val Thorens | Savoie (600-3 000 m) | 50,0 m (lac du Bourget) | 6 |
+| L'Alpe d'Huez | Isère (600-2 900 m) | 50,5 m (entre Bourget et Serre-Ponçon) | 6 |
+| Isola 2000 | Alpes-Maritimes (600-2 500 m) | 52,0 m (Serre-Ponçon, le plus proche) | 5 |
+
+- Chaque station hérite des valeurs de son département ; les trois repères du panneau sont propres à la station
+  (fond de vallée ou station basse, station, plus haute tranche du jeu).
+- Sommets : positions repérées sur le maillage Google (point le plus haut à moins de 700 m de la position attendue,
+  sur une grille de 100 m) ou reprises de `data/geo/sommets.json` ; altitudes officielles affichées.
+- Isola 2000 : la tranche la plus haute des Alpes-Maritimes est 2 500 m ; au-dessus (crêtes jusqu'à ≈ 2 900 m), la
+  valeur de 2 500 m est reprise. En 2081-2100 (RCP8.5), aucune tranche n'atteint 100 jours : la page affiche « nulle part ».
+- Captures : `docs/captures_immersion/6_` à `10_`.

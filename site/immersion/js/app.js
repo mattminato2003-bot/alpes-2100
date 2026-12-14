@@ -1,14 +1,19 @@
-/* Alpes 2100 · Immersion — Chamonix-Mont-Blanc.
+/* Alpes 2100 · Immersion — Chamonix-Mont-Blanc, Val Thorens, L'Alpe d'Huez, Isola 2000.
    CesiumJS 1.148.1 (copie locale du prototype, Apache 2.0) + Google Photorealistic 3D Tiles via Cesium ion.
    La neige est une illustration fondée sur les données départementales (C3S), pas une prévision locale. */
 import { ION, ASSET_GOOGLE, CESIUM } from './config.js';
 import { charger, periode, altSeuil, tranche, VARS, FUT, SCN, SEUILS, nf, sg, saison } from './donnees.js';
 import { creerNeige } from './neige.js';
-import { STATION, VUES, SOMMETS, LIEUX } from './lieux.js';
+import { STATIONS } from './lieux.js';
+
+// station choisie dans l'adresse (#station=valthorens…), Chamonix par défaut
+const STATION = STATIONS[new URLSearchParams(location.hash.slice(1)).get('station')] || STATIONS.chamonix;
+const { vues: VUES, sommets: SOMMETS, lieux: LIEUX } = STATION;
+const DU_DEP = { '74': 'de la Haute-Savoie', '73': 'de la Savoie', '38': 'de l’Isère', '06': 'des Alpes-Maritimes' }[STATION.dep];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const RAD = Math.PI / 180, GEOIDE = 50.5; // ondulation du géoïde à Chamonix (m), mesurée sur le maillage aux lacs d'Annecy et Léman
+const RAD = Math.PI / 180, GEOIDE = STATION.geoide; // ondulation du géoïde (m), mesurée sur le maillage (voir lieux.js)
 const base = new URL('../', location.href).href;
 const ORDRE = ['c1', 'c2', 'hist', 'f2030', 'f2050', 'f2090'];
 const COURT = { c1: '1961-1991', c2: '1985-2015', hist: '1986-2005', f2030: '2021-2040', f2050: '2041-2060', f2090: '2081-2100' };
@@ -25,6 +30,14 @@ function chargerCesium() {
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = CESIUM + 'Cesium.js'; s.onload = () => res(window.Cesium); s.onerror = () => rej(new Error('CesiumJS introuvable')); document.head.appendChild(s); });
 }
 lireHash();
+// textes propres à la station, avant tout chargement
+document.title = `${STATION.nom} · Immersion · Alpes 2100`;
+$('nomStation').textContent = STATION.nom; $('vNom').textContent = STATION.nom; $('avDep').textContent = DU_DEP;
+$('scene').setAttribute('aria-label', `Vue 3D photoréaliste : ${STATION.scene}`);
+$('menuStations').innerHTML = Object.values(STATIONS).map(s => `<li><a href="#station=${s.id}" data-s="${s.id}" ${s.id === STATION.id ? 'aria-current="page"' : ''}><b>${esc(s.nom)}</b><span>${esc(s.depNom)} · ${nf(s.alt)} m</span></a></li>`).join('');
+$('bStation').onclick = () => { const m = $('menuStations'); m.hidden = !m.hidden; $('bStation').setAttribute('aria-expanded', !m.hidden); };
+$('menuStations').onclick = e => { const a = e.target.closest('a[data-s]'); if (!a) return; e.preventDefault(); if (a.dataset.s === STATION.id) { $('menuStations').hidden = true; return; } location.hash = 'station=' + a.dataset.s; location.reload(); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.marque')) { $('menuStations').hidden = true; $('bStation').setAttribute('aria-expanded', false); } });
 (async function demarrer() {
   try {
     etat('Chargement du moteur 3D et des données climatiques…', .08);
@@ -39,6 +52,7 @@ lireHash();
     }
     neige = creerNeige(C, STATION.centre);
     neige.geoide(GEOIDE);
+    neige.set('u_alt0', M.alts[0]); neige.set('u_nb', M.alts.length);
     tileset.customShader = neige.shader;
     scene.primitives.add(tileset);
     construireInterface();
@@ -143,16 +157,16 @@ function panneau(P) {
   const L = limiteDe(P), R = { fam: P.fam, vals: P.ref, cle: P.fam === 'm' ? 'HIST|1986-2005' : null }, LR = limiteDe(R);
   const estRef = P.id === 'c1' || P.id === 'hist';
   let v, d = '';
-  if (L.statut === 'non_durable') v = `<span class="v">aucune</span><p class="d">Le seuil est atteint à certaines tranches, mais pas à la plus haute : pas de limite durable.</p>`;
-  else if (L.statut === 'non_atteint') v = `<span class="v">aucune</span><p class="d">Aucune tranche, même à 3 100 m, n’atteint ${st.seuil} jours.</p>`;
-  else if (L.statut === 'sous_min') v = `<span class="v">dès 600 m</span>`;
+  if (L.statut === 'non_durable') v = `<div class="v">nulle part</div><p class="d">Le seuil est atteint à certaines tranches, mais pas à la plus haute : pas de limite durable.</p>`;
+  else if (L.statut === 'non_atteint') v = `<div class="v">nulle part</div><p class="d">Aucune tranche, même à ${nf(M.alts[M.alts.length - 1])} m, n’atteint ${st.seuil} jours.</p>`;
+  else if (L.statut === 'sous_min') v = `<div class="v">dès 600<small>m</small></div>`;
   else v = `<div class="v">${nf(Math.round(L.alt / 10) * 10)}<small>m</small></div>`;
   if (!estRef && L.alt != null && LR.alt != null) {
     const dd = L.alt - LR.alt;
     d = `<p class="d"><b class="${dd > 0 ? 'up' : 'dn'}">${sg(Math.round(dd / 10) * 10)} m</b> par rapport à ${P.refNom} (${nf(Math.round(LR.alt / 10) * 10)} m)</p>`;
   } else if (estRef) d = `<p class="d">Période de référence ${P.fam === 'u' ? 'du passé reconstitué' : 'des simulations'}.</p>`;
   if (L.croisements > 1) d += `<p class="d">Profil irrégulier : le seuil est franchi ${L.croisements} fois le long de la pente (moyenne départementale par tranche).</p>`;
-  $('pLimite').innerHTML = `<span class="k">Neige durable (au moins ${st.seuil} jours de neige au sol) au-dessus de</span>${v}${d}`;
+  $('pLimite').innerHTML = `<span class="k">Neige durable (au moins ${st.seuil} jours de neige au sol)${L.alt != null && L.statut !== 'sous_min' ? ' au-dessus de' : ''}</span>${v}${d}`;
   profilSVG(P, R, L);
   const ri = h => tranche(M.alts, h).i;
   $('pReperes').innerHTML = STATION.reperes.map(r => {
@@ -165,26 +179,26 @@ function panneau(P) {
       <div><b>${nf(T, 1)} °C</b>en hiver${dl(dT, '°C', 1, true)}</div>
       <div><b>${nf(N)} mm</b>d’eau en neige${dN != null ? dl(dN, '%', 0) : ''}</div></div></div>`;
   }).join('');
-  $('pSrc').innerHTML = `${P.fam === 'u' ? 'Réanalyse UERRA (Crocus)' : 'Moyenne de 9 couples de modèles climatiques (EURO-CORDEX, Crocus)'}, ${esc(M.nom)} par tranche de 100 m. Écarts calculés par rapport à ${P.refNom}. Source : Copernicus C3S, <i>Mountain tourism meteorological and snow indicators</i> (sis-tourism-snow-indicators).`;
+  $('pSrc').innerHTML = `${P.fam === 'u' ? 'Réanalyse UERRA (Crocus)' : 'Moyenne de 9 couples de modèles climatiques (EURO-CORDEX, Crocus)'}, moyenne ${DU_DEP} par tranche de 100 m. Écarts calculés par rapport à ${P.refNom}. Source : Copernicus C3S, <i>Mountain tourism meteorological and snow indicators</i> (sis-tourism-snow-indicators).`;
 }
 function profilSVG(P, R, L) {
-  const W = 300, H = 210, ml = 40, mr = 10, mt = 6, mb = 24, A = M.alts, a0 = 600, a1 = 3300, xmax = 300;
+  const W = 300, H = 210, ml = 40, mr = 10, mt = 6, mb = 24, A = M.alts, aT = A[A.length - 1], a0 = 600, a1 = aT + 200, xmax = 300;
   const x = v => ml + Math.min(v, xmax) / xmax * (W - ml - mr), y = a => mt + (a1 - a) / (a1 - a0) * (H - mt - mb);
   const path = vals => vals.map((v, i) => `${i ? 'L' : 'M'}${x(v).toFixed(1)},${y(A[i]).toFixed(1)}`).join('') + `L${x(vals[vals.length - 1]).toFixed(1)},${y(a1).toFixed(1)}`;
   let g = '';
-  for (let a = 1000; a <= 3000; a += 500) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(a)}" y2="${y(a)}" stroke="rgba(255,255,255,.07)"/><text x="${ml - 6}" y="${y(a) + 3}" text-anchor="end">${nf(a)} m</text>`;
+  for (let a = 1000; a <= aT; a += 500) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(a)}" y2="${y(a)}" stroke="rgba(255,255,255,.07)"/><text x="${ml - 6}" y="${y(a) + 3}" text-anchor="end">${nf(a)} m</text>`;
   for (let v = 0; v <= 300; v += 100) g += `<text x="${x(v)}" y="${H - 8}" text-anchor="middle">${v}</text>`;
   g += `<text x="${W - mr}" y="${H - 8}" text-anchor="end" style="fill:var(--faint)">j</text>`;
-  g += `<rect x="${ml}" y="${y(a1)}" width="${W - ml - mr}" height="${y(3150) - y(a1)}" fill="rgba(255,255,255,.04)"/>`;
+  g += `<rect x="${ml}" y="${y(a1)}" width="${W - ml - mr}" height="${y(aT + 50) - y(a1)}" fill="rgba(255,255,255,.04)"/>`;
   if (P.q) { const q = P.q('jours'); g += `<path d="${q[1].map((v, i) => `${i ? 'L' : 'M'}${x(v)},${y(A[i])}`).join('')}${q[0].map((v, i) => `L${x(v)},${y(A[i])}`).reverse().join('')}Z" fill="rgba(255,255,255,.09)"/>`; }
   g += `<line x1="${x(st.seuil)}" x2="${x(st.seuil)}" y1="${mt}" y2="${H - mb}" stroke="rgba(255,206,140,.55)" stroke-dasharray="2 3"/>`;
   if (P.id !== R.id && !(P.id === 'c1' || P.id === 'hist')) g += `<path d="${path(R.vals.jours)}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.2" stroke-dasharray="3 3"/>`;
   g += `<path d="${path(P.vals.jours)}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>`;
   if (L.alt != null) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(L.alt)}" y2="${y(L.alt)}" stroke="rgba(255,206,140,.9)" stroke-width="1"/><circle cx="${x(st.seuil)}" cy="${y(L.alt)}" r="3" fill="#ffce8c"/>`;
-  g += `<line x1="${ml - 3}" x2="${ml}" y1="${y(STATION.alt)}" y2="${y(STATION.alt)}" stroke="#9fd0ff" stroke-width="2"/><text x="${ml + 4}" y="${y(STATION.alt) - 4}" style="fill:#9fd0ff">Chamonix</text>`;
+  g += `<line x1="${ml - 3}" x2="${ml}" y1="${y(STATION.alt)}" y2="${y(STATION.alt)}" stroke="#9fd0ff" stroke-width="2"/><text x="${ml + 4}" y="${y(STATION.alt) - 4}" style="fill:#9fd0ff">${esc(STATION.court)}</text>`;
   $('pProfil').innerHTML = g;
-  $('pCap2').textContent = `Trait blanc : ${P.titre}${P.id !== 'c1' && P.id !== 'hist' ? ` ; pointillés : ${P.refNom}` : ''}${P.q ? ' ; bande : 10 % à 90 % des simulations' : ''}. Ligne orangée : seuil de ${st.seuil} jours. Bande du haut : au-dessus de 3 100 m, pas de donnée (valeur de 3 100 m reprise).`;
-  $('pProfil').setAttribute('aria-label', `Profil des jours de neige au sol de 600 à 3 100 m pour ${P.titre}` + (P.id !== 'c1' && P.id !== 'hist' ? `, comparé à ${P.refNom} (pointillés)` : ''));
+  $('pCap2').textContent = `Trait blanc : ${P.titre}${P.id !== 'c1' && P.id !== 'hist' ? ` ; pointillés : ${P.refNom}` : ''}${P.q ? ' ; bande : 10 % à 90 % des simulations' : ''}. Ligne orangée : seuil de ${st.seuil} jours. Bande du haut : au-dessus de ${nf(aT)} m, pas de donnée (valeur de ${nf(aT)} m reprise).`;
+  $('pProfil').setAttribute('aria-label', `Profil des jours de neige au sol de 600 à ${nf(aT)} m pour ${P.titre}` + (P.id !== 'c1' && P.id !== 'hist' ? `, comparé à ${P.refNom} (pointillés)` : ''));
 }
 
 /* ---------------- frise ---------------- */
@@ -407,7 +421,7 @@ function clavier(e) {
   else if (k === 'c') $('bComparer').click();
   else if (k === 'f') $('bEcran').click();
   else if (k === ' ') { e.preventDefault(); $('bCinema').click(); }
-  else if (/^[1-8]$/.test(k)) allerVue(VUES[+k - 1].id);
+  else if (/^[1-9]$/.test(k) && VUES[+k - 1]) allerVue(VUES[+k - 1].id);
   else if (k === 'arrowright' || k === 'arrowleft') {
     arreterLecture();
     const i = ORDRE.indexOf(st.cmp ? st.B : st.p), j = Math.max(0, Math.min(ORDRE.length - 1, (i < 0 ? 0 : i) + (k === 'arrowright' ? 1 : -1)));
@@ -439,7 +453,7 @@ function survolRelief() {
       const P = st.cmp ? perOf(droite ? st.B : st.A) : perOf(st.p);
       let txt = `<b>${nf(Math.round(h / 10) * 10)} m</b>`;
       if (tr.i < 0) txt += `<br><span>Sous 600 m : hors des tranches du jeu de données.</span>`;
-      else txt += `<br>${nf(P.vals.jours[tr.i])} jours de neige au sol <span>· ${esc(P.titre)}${P.fam === 'm' && P.id !== 'hist' ? ' · ' + st.scn : ''}</span><br><span>Tranche ${nf(tr.alt)} m de la ${esc(M.nom)}${tr.hors === 'haut' ? ' (la plus haute du jeu)' : ''}</span>`;
+      else txt += `<br>${nf(P.vals.jours[tr.i])} jours de neige au sol <span>· ${esc(P.titre)}${P.fam === 'm' && P.id !== 'hist' ? ' · ' + st.scn : ''}</span><br><span>Tranche ${nf(tr.alt)} m ${DU_DEP}${tr.hors === 'haut' ? ' (la plus haute du jeu)' : ''}</span>`;
       el.innerHTML = txt; el.hidden = false;
       el.style.left = Math.min(innerWidth - 270, last.clientX + 16) + 'px'; el.style.top = (last.clientY + 18) + 'px';
       void s;
@@ -475,7 +489,7 @@ async function etiquettes() {
 
 /* ---------------- adresse partageable ---------------- */
 function ecrireHash() {
-  const h = new URLSearchParams({ vue: st.vue, p: st.cmp ? st.B : st.p, scn: st.scn, seuil: st.seuil });
+  const h = new URLSearchParams({ station: STATION.id, vue: st.vue, p: st.cmp ? st.B : st.p, scn: st.scn, seuil: st.seuil });
   if (st.p === 'saison' && !st.cmp) h.set('saison', M ? M.annees[st.saison] : 2006);
   if (st.cmp) h.set('cmp', st.A + ',' + st.B);
   if (st.ligne) h.set('limite', 1);
@@ -495,18 +509,18 @@ function lireHash() {
 
 /* ---------------- méthode ---------------- */
 function methode() {
-  return `<p>Cette vue pose sur un relief photographié une neige <b>illustrative</b>, construite à partir des données du Climate Data Store. Ce n’est ni une photographie d’hiver, ni une prévision pour Chamonix.</p>
+  return `<p>Cette vue pose sur un relief photographié une neige <b>illustrative</b>, construite à partir des données du Climate Data Store. Ce n’est ni une photographie d’hiver, ni une prévision pour ${esc(STATION.court)}.</p>
   <h3>Le relief et l’image</h3>
-  <p>Maillage 3D et textures : Google Photorealistic 3D Tiles, servies par Cesium ion. Les photographies ont été prises hors de l’hiver : les glaciers et névés visibles (Mer de Glace, Bossons, Argentière) sont ceux de l’image, ils ne viennent pas des données climatiques et ne changent pas avec la frise.</p>
+  <p>Maillage 3D et textures : Google Photorealistic 3D Tiles, servies par Cesium ion. Les photographies ont été prises hors de l’hiver : les glaciers et névés visibles${STATION.glaciers ? ' (' + STATION.glaciers + ')' : ''} sont ceux de l’image, ils ne viennent pas des données climatiques et ne changent pas avec la frise.</p>
   <h3>Les données</h3>
-  <ul><li>Jeu C3S <i>Mountain tourism meteorological and snow indicators for Europe</i> (sis-tourism-snow-indicators), département de la ${esc(M.nom)}, une valeur par tranche de 100 m de 600 à 3 100 m. Chamonix hérite des valeurs de son département : aucune donnée locale n’est inventée.</li>
+  <ul><li>Jeu C3S <i>Mountain tourism meteorological and snow indicators for Europe</i> (sis-tourism-snow-indicators), département ${DU_DEP}, une valeur par tranche de 100 m de 600 à ${nf(M.alts[M.alts.length - 1])} m. ${esc(STATION.court)} hérite des valeurs de son département : aucune donnée locale n’est inventée.</li>
   <li>Passé reconstitué : réanalyse UERRA et modèle de neige Crocus, saisons 1961-1962 à 2014-2015 (l’année d’un fichier est celle du début de la saison, vérifié dans les NetCDF). Moyennes de 30 saisons : 1961-1991 et 1985-2015.</li>
   <li>Simulations : moyenne de 9 couples de modèles EURO-CORDEX ; référence 1986-2005 et horizons 2021-2040, 2041-2060, 2081-2100, en RCP4.5 (émissions modérées) ou RCP8.5 (fortes émissions). Les écarts sont toujours calculés modèle contre modèle. Réanalyse et simulations ne se comparent pas directement.</li>
   <li>Grandeurs : jours avec au moins 30 cm de neige naturelle au sol (sans neige de culture ni damage) ; température moyenne de novembre à avril ; neige tombée de novembre à avril en mm d’eau (1 mm = 1 kg m⁻²).</li></ul>
   <h3>Du chiffre à l’image</h3>
-  <ul><li>Pour chaque point du maillage, on calcule son altitude (hauteur sur l’ellipsoïde moins ${nf(GEOIDE, 1)} m de géoïde, mesurés sur les lacs d’Annecy et Léman ; précision de quelques mètres).</li>
-  <li>On lit le nombre de jours de neige au sol de la tranche de 100 m ; entre deux tranches, la valeur passe linéairement d’un centre à l’autre pour éviter des marches de 100 m. Au-dessus de 3 100 m, la valeur de la tranche de 3 100 m est reprise telle quelle (pas d’extrapolation).</li>
-  <li>La neige couvre à moitié là où la tranche atteint le seuil de <b>${st.seuil} jours</b> (neige durable), entièrement au-delà d’environ ${st.seuil + 45} jours, pas du tout sous ${st.seuil - 55} jours. Un bruit de quelques dizaines de mètres dessine un bord naturel. Les parois de plus de 65° environ restent rocheuses ; en forêt, le sol reste en partie sombre. Ces trois règles sont des choix de rendu, pas des données.</li>
+  <ul><li>Pour chaque point du maillage, on calcule son altitude (hauteur sur l’ellipsoïde moins ${nf(GEOIDE, 1)} m de géoïde, ${esc(STATION.geoideSrc)} ; précision de quelques mètres).</li>
+  <li>On lit le nombre de jours de neige au sol de la tranche de 100 m ; entre deux tranches, la valeur passe linéairement d’un centre à l’autre pour éviter des marches de 100 m. Au-dessus de ${nf(M.alts[M.alts.length - 1])} m, la valeur de cette tranche, la plus haute du jeu, est reprise telle quelle (pas d’extrapolation).</li>
+  <li>La neige couvre à moitié là où la tranche atteint le seuil de <b>${st.seuil} jours</b> (neige durable), entièrement au-delà d’environ ${st.seuil + 45} jours, pas du tout sous ${st.seuil - 55} jours. Un bruit de quelques dizaines de mètres dessine un bord naturel. Les parois quasi verticales gardent un peu moins de neige ; en forêt, le sol reste en partie sombre. Ces trois règles sont des choix de rendu, pas des données.</li>
   <li>La limite affichée est l’altitude la plus basse au-dessus de laquelle toutes les tranches atteignent le seuil, interpolée entre deux tranches (indicateur E de l’atlas). Quand le profil départemental est irrégulier, des bandes de neige partielle peuvent apparaître sous la limite : elles reflètent les données, pas le terrain.</li></ul>
   <h3>Ce que l’image ne dit pas</h3>
   <p>Elle ne montre ni l’enneigement d’un jour donné, ni l’effet de l’exposition, du vent ou des avalanches, ni la neige de culture des pistes. Une moyenne départementale par tranche lisse les contrastes entre versants. L’atlas complet détaille la méthode : <a href="../v6/#methode">espace Méthode</a>.</p>
