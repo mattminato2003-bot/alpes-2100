@@ -35,6 +35,8 @@ SECTEURS = {  # id : (nom, département, lon, lat, tuiles MGRS candidates)
     "serrechevalier": ("Serre Chevalier - Briançonnais", "05", 6.56, 44.94, ["31TGK", "32TLQ", "31TGL"]),
     "praloup": ("Pra-Loup - Ubaye", "04", 6.60, 44.37, ["31TGK", "32TLQ", "32TLP"]),
     "isola": ("Isola 2000 - Mercantour", "06", 7.15, 44.19, ["32TLP", "32TLQ"]),
+    # ajouté pour l'immersion d'Avoriaz (Chablais, à 33 km de Chamonix) : même département, secteur distinct
+    "avoriaz": ("Avoriaz - Portes du Soleil", "74", 6.775, 46.19, ["32TLS", "31TGM", "32TLR"]),
 }
 SECT = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
 Z0, NZ = 500, 44  # tranches de 100 m centrées sur 500 … 4 800 m

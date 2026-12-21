@@ -57,6 +57,8 @@ window.A = (function () {
     A.C.meta.variables.neige.definition = "Cumul des chutes de neige de novembre à avril, en masse par surface : 1 kg m⁻² = 1 mm d'eau (unité donnée par la fiche du jeu sur le Climate Data Store). Ce n'est pas une hauteur de neige au sol.";
     // exposition des versants (Sentinel-2 2018-2025, scripts 12-13) : facultatif, la carte fonctionne sans
     A.EXPO = await getJSON('data/exposition.json').catch(() => null);
+    // l'atlas garde ses six secteurs départementaux ; les secteurs ajoutés pour l'immersion (Avoriaz) ne changent pas ses moyennes
+    if (A.EXPO) { const six = ['chamonix', 'valthorens', 'alpedhuez', 'serrechevalier', 'praloup', 'isola']; A.EXPO.secteurs = Object.fromEntries(six.filter(k => A.EXPO.secteurs[k]).map(k => [k, A.EXPO.secteurs[k]])); }
     A.W = A.RM.width; A.H = A.RM.height; prog(1, 'ok');
   };
   /* ---------- temps ---------- */
