@@ -213,8 +213,8 @@
   /* ---------- immersion 3D (v6.4) ----------
      L'immersion Cesium (../immersion/) est chargée dans un cadre au premier passage sur l'onglet, puis gardée en mémoire
      (rendu à la demande : quasi aucun calcul quand on revient sur la carte). Même origine que l'atlas : le jeton ion,
-     restreint à github.io et localhost:8000, reste valide. Adresse : #immersion?station=chamonix|valthorens|alpedhuez|isola. */
-  const IMM = [['chamonix', 'Chamonix', 'Chamonix Mont-Blanc'], ['valthorens', 'Val Thorens', 'Val Thorens'], ['alpedhuez', "L'Alpe d'Huez", "L'Alpe d'Huez"], ['isola', 'Isola 2000', 'Isola 2000']];
+     restreint à github.io et localhost:8000, reste valide. Adresse : #immersion?station=chamonix|avoriaz|valthorens|alpedhuez|isola. */
+  const IMM = [['chamonix', 'Chamonix', 'Chamonix Mont-Blanc'], ['avoriaz', 'Avoriaz', 'Avoriaz'], ['valthorens', 'Val Thorens', 'Val Thorens'], ['alpedhuez', "L'Alpe d'Huez", "L'Alpe d'Huez"], ['isola', 'Isola 2000', 'Isola 2000']];
   U.immId = nom => (IMM.find(x => x[2] === nom) || [])[0] || null;
   let imSt = null;
   const imUrl = id => '../immersion/#station=' + id;

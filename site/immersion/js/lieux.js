@@ -135,4 +135,37 @@ const ISOLA = {
   ]
 };
 
-export const STATIONS = { chamonix: CHAMONIX, valthorens: VALTHORENS, alpedhuez: ALPEDHUEZ, isola: ISOLA };
+/* Avoriaz (Haute-Savoie, Portes du Soleil) : station de 1 800 m sur un replat au bord des falaises, au-dessus de Morzine.
+   Sommets repérés sur le MNT Copernicus GLO-30 (point le plus haut près de la position attendue), altitudes IGN ;
+   géoïde ≈ 50,5 m, valeur de Chamonix (lacs d’Annecy et Léman, à 30-40 km ; le géoïde varie de moins de 2 m sur cette
+   distance). Secteur Sentinel-2 propre (scripts 12 à 14). */
+const AVORIAZ = {
+  id: 'avoriaz', nom: 'Avoriaz', court: 'Avoriaz', dep: '74', depNom: 'Haute-Savoie', geoide: 50.5, geoideSrc: 'mesurés sur le maillage aux lacs d’Annecy et Léman, à 30-40 km', glaciers: '',
+  centre: [6.785, 46.19], alt: 1800, scene: 'la station d’Avoriaz, Morzine et les Portes du Soleil',
+  reperes: [
+    { nom: 'Morzine', sous: 'village, 1 000 m', h: 1000 },
+    { nom: 'Avoriaz', sous: 'station, 1 800 m', h: 1800 },
+    { nom: 'Le haut du domaine', sous: 'Hauts-Forts, tranche de 2 300 m', h: 2300 }
+  ],
+  vues: [
+    { id: 'survol', nom: 'Survol des Portes du Soleil', sous: 'Des Hauts-Forts vers Avoriaz et le Chablais', aerien: true, lon: 6.745, lat: 46.140, h: 3200, cap: 28, site: -17 },
+    { id: 'village', nom: 'Avoriaz, la station', sous: 'Le replat et ses falaises, 1 800 m', aerien: true, lon: 6.7700, lat: 46.1760, h: 2150, cap: 8, site: -13 },
+    { id: 'hautsforts', nom: 'Les Hauts-Forts', sous: 'Le sommet du domaine, 2 466 m', sol: true, lon: 6.7771, lat: 46.1685, oeil: 1.7, haut: 25, cap: 8, site: -13 },
+    { id: 'mossette', nom: 'Pointe de Mossette', sous: 'Frontière suisse, face aux Dents du Midi', sol: true, lon: 6.8032, lat: 46.2035, oeil: 1.7, haut: 6, cap: 120, site: -3 },
+    { id: 'orbite', nom: 'Tour de la station', sous: 'Survol lent autour d’Avoriaz', orbite: true, lon: 6.785, lat: 46.188, h: 2000, portee: 9500, site: -14 }
+  ],
+  sommets: [
+    { nom: 'Les Hauts-Forts', alt: 2466, lon: 6.7771, lat: 46.1685 },
+    { nom: 'Pointe de Mossette', alt: 2277, lon: 6.8032, lat: 46.2035 },
+    { nom: 'Dents du Midi', alt: 3257, lon: 6.9232, lat: 46.1613 },
+    { nom: 'Mont de Grange', alt: 2432, lon: 6.7801, lat: 46.2621 },
+    { nom: 'Roc d’Enfer', alt: 2244, lon: 6.6118, lat: 46.1918 }
+  ],
+  lieux: [
+    { nom: 'Avoriaz', lon: 6.7740, lat: 46.1910 },
+    { nom: 'Morzine', lon: 6.7086, lat: 46.1792 },
+    { nom: 'Champéry', lon: 6.8695, lat: 46.1775 }
+  ]
+};
+
+export const STATIONS = { chamonix: CHAMONIX, avoriaz: AVORIAZ, valthorens: VALTHORENS, alpedhuez: ALPEDHUEZ, isola: ISOLA };

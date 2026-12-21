@@ -18,7 +18,7 @@ if os.path.exists(CA):
     os.environ.setdefault("CURL_CA_BUNDLE", CA)
 os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif")
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATIONS = {"chamonix": (6.885, 45.905), "valthorens": (6.575, 45.300), "alpedhuez": (6.08, 45.09), "isola": (7.13, 44.19)}
+STATIONS = {"chamonix": (6.885, 45.905), "valthorens": (6.575, 45.300), "alpedhuez": (6.08, 45.09), "isola": (7.13, 44.19), "avoriaz": (6.785, 46.19)}
 R, RES = 20000, 40
 
 
@@ -48,6 +48,8 @@ def texture(sid, lon, lat):
 
 
 if __name__ == "__main__":
+    import sys
     for sid, (lon, lat) in STATIONS.items():
-        texture(sid, lon, lat)
+        if len(sys.argv) < 2 or sid in sys.argv[1:]:
+            texture(sid, lon, lat)
     json.dump({"rayon_m": R, "pixel_m": RES, "stations": STATIONS}, open(f"{RACINE}/site/immersion/data/expo_meta.json", "w"))

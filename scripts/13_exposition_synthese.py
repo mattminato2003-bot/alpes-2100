@@ -95,10 +95,22 @@ def main():
            "relief": "Copernicus DEM GLO-30", "masque": "ESA WorldCover 2021 v200 : forêts, bâti, eau, cultures exclus",
            "annees": [f"{y}-{y + 1}" for y in ANNEES], "expositions": SECT + ["plat"], "z": z.tolist(), "seuils": SEUILS, "secteurs": {}}
     rows, rowsl = [], []
+    fj = f"{RACINE}/site/data/exposition.json"
+    ANCIEN = json.load(open(fj))["secteurs"] if os.path.exists(fj) else {}
     for sid, (nom, dep, lon, lat, _) in M.SECTEURS.items():
         f = f"{IN}/{sid}.npz"
         if not os.path.exists(f):
-            print("absent", sid); continue
+            # secteur déjà calculé lors d'un passage précédent : on le reprend tel quel (pas besoin de tout relancer)
+            if sid in ANCIEN:
+                sec = out["secteurs"][sid] = ANCIEN[sid]
+                for iz in range(NZ):
+                    rows.append([sid, dep, int(z[iz]), sec["jours"]["tous"][iz]] + [sec["jours"][e][iz] for e in SECT + ["plat"]] + [sec["pixels"]["tous"][iz]])
+                for s in SEUILS:
+                    rowsl.append([sid, dep, s] + [sec["limites"][str(s)][e] for e in ["tous"] + SECT + ["plat"]])
+                print("repris", sid)
+            else:
+                print("absent", sid)
+            continue
         a = np.load(f)
         ns, nc, ntot = a["ns"], a["nc"], a["ntot"]
         dates = a["dates"]

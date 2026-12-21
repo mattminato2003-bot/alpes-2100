@@ -1,4 +1,4 @@
-/* Alpes 2100 · Immersion — Chamonix-Mont-Blanc, Val Thorens, L'Alpe d'Huez, Isola 2000.
+/* Alpes 2100 · Immersion — Chamonix-Mont-Blanc, Avoriaz, Val Thorens, L'Alpe d'Huez, Isola 2000.
    CesiumJS 1.148.1 (copie locale du prototype, Apache 2.0) + Google Photorealistic 3D Tiles via Cesium ion.
    La neige est une illustration fondée sur les données départementales (C3S), pas une prévision locale. */
 import { ION, ASSET_GOOGLE, CESIUM } from './config.js';

@@ -1,9 +1,9 @@
-# Immersion — Chamonix-Mont-Blanc, Val Thorens, L'Alpe d'Huez, Isola 2000
+# Immersion — Chamonix-Mont-Blanc, Avoriaz, Val Thorens, L'Alpe d'Huez, Isola 2000
 
 Adresse une fois fusionné dans `main` : https://mattminato2003-bot.github.io/alpes-2100/immersion/
 En local : `python3 -m http.server -d site 8000`, puis http://localhost:8000/immersion/ (le jeton Cesium ion n'accepte que ce port et github.io).
 
-Station choisie par le menu du titre ou l'adresse : `#station=chamonix` (par défaut), `valthorens`, `alpedhuez`, `isola`.
+Station choisie par le menu du titre ou l'adresse : `#station=chamonix` (par défaut), `avoriaz`, `valthorens`, `alpedhuez`, `isola`.
 
 Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'est modifiée. Il relit `site/data/climat.json`,
 `site/data/indicateurs.json` et la copie locale de CesiumJS 1.148.1 du prototype (`site/prototype/lib/`).
@@ -42,6 +42,7 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 | Station | Département (tranches) | Géoïde retenu | Points de vue |
 | --- | --- | --- | --- |
 | Chamonix-Mont-Blanc | Haute-Savoie (600-3 100 m) | 50,5 m (lacs d'Annecy et Léman) | 8 |
+| Avoriaz | Haute-Savoie (600-3 100 m) | 50,5 m (valeur de Chamonix, lacs à 30-40 km) | 5 |
 | Val Thorens | Savoie (600-3 000 m) | 50,0 m (lac du Bourget) | 6 |
 | L'Alpe d'Huez | Isère (600-2 900 m) | 50,5 m (entre Bourget et Serre-Ponçon) | 6 |
 | Isola 2000 | Alpes-Maritimes (600-2 500 m) | 52,0 m (Serre-Ponçon, le plus proche) | 5 |
@@ -53,12 +54,17 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 - Isola 2000 : la tranche la plus haute des Alpes-Maritimes est 2 500 m ; au-dessus (crêtes jusqu'à ≈ 2 900 m), la
   valeur de 2 500 m est reprise. En 2081-2100 (RCP8.5), aucune tranche n'atteint 100 jours : la page affiche « nulle part ».
 - Captures : `docs/captures_immersion/6_` à `10_`.
+- Avoriaz (ajoutée le 2026-12-21) : sommets repérés sur le MNT Copernicus GLO-30. Google n'a pas de maillage
+  détaillé à l'ouest de la station (Morzine, Les Prodains : relief flou, triangles étirés de près) ; les points de
+  vue regardent donc depuis le domaine (Hauts-Forts, Mossette, survol par le sud). Le tour de la station passe
+  brièvement au-dessus de cette zone. Captures : `docs/captures_immersion/11_avoriaz_*`.
 
 ## Exposition des versants (2026-12-14)
 
 - Bouton « Versants » (touche E), actif par défaut ; `expo=0` dans l'adresse le coupe.
 - Mesure réelle : scripts `12_exposition_s2.py` et `13_exposition_synthese.py` (Sentinel-2 L2A, 2018-2025, voir
-  `docs/METHODE_CALCULS.md` § 10). Chaque station utilise les décalages de son secteur (`site/data/exposition.json`).
+  `docs/METHODE_CALCULS.md` § 10). Chaque station utilise les décalages de son secteur (`site/data/exposition.json`). Avoriaz a son propre secteur
+  (Portes du Soleil, tuile 32TLS, 655 dates) ; l'atlas v6 continue de n'utiliser que les six secteurs départementaux.
 - Texture `site/immersion/data/expo_<station>.png` (script `14_exposition_textures.py`) : 40 km × 40 km autour du centre
   ENU de la station, 40 m par pixel, MNT GLO-30 lissé ; R, G = w·sin(azimut), w·cos(azimut). Le nuanceur reconstitue
   l'orientation et lit les jours du jeu C3S à l'altitude + décalage. Hors de la texture, aucun effet.
@@ -68,6 +74,6 @@ Espace indépendant (`site/immersion/`) : aucune version existante de l'atlas n'
 
 ## Accès depuis l'atlas v6 (v6.4)
 - Onglet « Immersion 3D » dans la barre des espaces de la v6 : l'immersion est chargée dans un cadre (même origine, le jeton ion reste valide), avec un onglet par station et un bouton « Retour à la carte » (ou Échap).
-- Adresse directe : `v6/#immersion?station=chamonix|valthorens|alpedhuez|isola`.
-- Sur la carte, le panneau d'une des quatre stations propose « Voir … en immersion 3D ».
+- Adresse directe : `v6/#immersion?station=chamonix|avoriaz|valthorens|alpedhuez|isola`.
+- Sur la carte, le panneau d'une des cinq stations (Chamonix, Avoriaz, Val Thorens, L'Alpe d'Huez, Isola 2000) propose « Voir … en immersion 3D ».
 - Dans le cadre, le bouton « Carte » de l'immersion ramène à la carte de l'atlas ; ouverte seule, l'immersion garde son lien « Atlas ».
