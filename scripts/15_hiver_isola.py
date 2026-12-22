@@ -7,7 +7,7 @@ d'un modèle calculé à 0,9-3,4 m (relief IGN + photo aérienne IGN) éclairé 
 
 Sources : Sentinel-2 L2A du 26/01/2021 (32TLP, 32TLQ), complété à l’ouest par le 24/01/2021 (31TGK, 31TGJ, et 32TLQ nommée ici LR) ;
 BD ORTHO HR (IGN) et, côté italien, SPOT 2024 (IGN/Airbus) ; relief Mapterhorn (RGE ALTI, etc.).
-Usage : python3 15_hiver_isola.py relief|images <niveau> [x y]   (données brutes dans /tmp/w, voir 15_hiver_isola_sources.py)
+Usage : python3 15_hiver_isola.py relief|images|nu <niveau> [x y]   (données brutes dans /tmp/w, voir 15_hiver_isola_sources.py)
 """
 import os, sys, math
 import numpy as np
@@ -105,15 +105,19 @@ def relief(n):
     print("relief", n, h.shape, f"{px:.2f} m", "ombre", round(float((vis[c] < .5).mean()), 2))
 
 
-def s2(bornes, taille, marge=0):
+HIVER, AUTOMNE = ("LP", "LQ", "LR", "GK", "GJ"), ("ELP", "ELQ", "EGK", "EGJ")  # 26/01/2021 ; 26/09/2023, sans neige
+
+
+def s2(bornes, taille, jeu=HIVER):
     """Réflectances B04, B03, B02, B11 sur la grille demandée (EPSG:3857)."""
     x0, y0, x1, y1 = bornes; tr = from_bounds(x0, y0, x1, y1, taille[1], taille[0])
-    out = np.zeros((4,) + taille, np.float32)
-    for t in ("LP", "LQ", "LR", "GK", "GJ"):
+    bandes = ("B04", "B03", "B02", "B11")[:4 if jeu == HIVER else 3]
+    out = np.zeros((len(bandes),) + taille, np.float32)
+    for t in jeu:
         vide = out[0] == 0
         if not vide.any():
             break
-        for k, b in enumerate(("B04", "B03", "B02", "B11")):
+        for k, b in enumerate(bandes):
             d = np.zeros(taille, np.float32)
             with rasterio.open(f"{W}/s2/{t}_{b}.tif") as s:
                 reproject(rasterio.band(s, 1), d, dst_transform=tr, dst_crs="EPSG:3857", src_nodata=0, dst_nodata=0,
@@ -175,8 +179,8 @@ def rendu(rgb):
     return np.clip(l + (y - l) * .72, 0, 1)
 
 
-def ecrire(rgb, n, x, y, q=80):
-    d = f"{OUT}/img/{n}"; os.makedirs(d, exist_ok=True)
+def ecrire(rgb, n, x, y, q=80, genre="img"):
+    d = f"{OUT}/{genre}/{n}"; os.makedirs(d, exist_ok=True)
     Image.fromarray((rendu(rgb).transpose(1, 2, 0) * 255 + .5).astype(np.uint8)).save(f"{d}/{x}_{y}.webp", quality=q, method=4)
 
 
@@ -216,6 +220,54 @@ def composer(n, x, y):
     ecrire(o[:, G:-G, G:-G], n, x, y, 78 if n == 15 else 80)
 
 
+def nu(n, x, y):
+    """Le même endroit SANS neige (Sentinel-2 du 26/09/2023 + photo aérienne), sous la lumière du 26 janvier."""
+    G = 64 if n in NIV else 0; T = 2 * R / 2**n; px = T / 1024; N = 1024 + 2 * G; x0, y0, x1, y1, m = cadre(n)
+    S = s2((-R + x * T - G * px, R - (y + 1) * T - G * px, -R + (x + 1) * T + G * px, R - y * T + G * px), (N, N), AUTOMNE)
+    j, i = (y - y0) * 1024 + 64 - G, (x - x0) * 1024 + 64 - G
+    lum = modele(np.load(f"{W}/rel/{n}_dir.npy", mmap_mode="r")[j:j + N, i:i + N].astype(np.float32))
+    if (S[0] > 0).mean() < .02:
+        S[:] = .12
+    elif G:
+        P = photo(n, x, y, G).transpose(2, 0, 1) + .022; s = 9.5 / (px * .717)
+        # ombres bouchées de SPOT (noir sans détail) et zones hors de SPOT (blanc) : on garde la couleur Sentinel-2 et le modelé du relief
+        nz, ao = (np.load(f"{W}/rel/{n}_{k}.npy", mmap_mode="r")[j:j + N, i:i + N].astype(np.float32) for k in ("nz", "ao"))
+        pl = P.mean(0); vu = lin(.045, .075, ndi.uniform_filter(pl, 5)) * ~ndi.binary_dilation(ndi.binary_opening(pl > .98, iterations=3), iterations=7)
+        vu = flou(vu, 2.5)
+        P = P * vu + .13 * np.clip(nz ** 1.5 * (1 + ao), .3, 1.6) * (1 - vu)
+        S = np.stack([P[k] * np.clip((flou(S[k], s * .45) + .004) / (flou(P[k], s) + .004), .15, 5) for k in range(3)])
+    # exposition plus ouverte que pour la neige : sinon le sol nu, trois fois plus sombre, paraît nocturne
+    ecrire((S * (.35 + 1.75 * lum))[:, G:N - G, G:N - G], n, x, y, 76, "nu")
+
+
+# décalage d'altitude équivalente observé par versant (N, NE … NO), site/data/exposition.json, secteur Isola 2000
+def decalages():
+    import json
+    d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../site/data/exposition.json")))["secteurs"]["isola"]["decalage_retenu"]
+    return [d.get(k) or 0 for k in ("N", "NE", "E", "SE", "S", "SO", "O", "NO")]
+
+
+def altitude_eq(z, x, y):
+    """Tuile 512 px : altitude équivalente pour la neige (altitude + versant + creux et parois), codée (h - 800) / 9 m."""
+    h = np.block([[alti(z, x + i, y + j) for i in (-1, 0, 1)] for j in (-1, 0, 1)])[384:1152, 384:1152]
+    pm = 2 * R / 2**z / 512 * .717
+    l = ndi.gaussian_filter(h, max(.5, 40 / pm), truncate=2); gy, gx = np.gradient(l, pm)
+    pente = np.degrees(np.arctan(np.hypot(gx, gy))); w = lin(5, 20, pente)
+    t = np.degrees(np.arctan2(-gx, gy)) % 360 / 45; k = np.floor(t).astype(int) % 8; f = t - np.floor(t); d = np.array(decalages(), np.float32)
+    fin = ndi.gaussian_filter(h, max(.5, 5 / pm)); gy, gx = np.gradient(fin, pm)
+    raide = lin(42, 62, np.degrees(np.arctan(np.hypot(gx, gy))))
+    q = h + (d[k] * (1 - f) + d[(k + 1) % 8] * f) * w + np.clip((l - h) * 5, -110, 110) - 260 * raide
+    return np.clip(np.round((q - 800) / 9), 0, 255).astype(np.uint8)[128:640, 128:640]
+
+
+def eq(n, x, y):
+    if n == 15:
+        a = np.asarray(Image.fromarray(altitude_eq(14, x // 2, y // 2)).resize((1024, 1024), Image.BICUBIC))[y % 2 * 512:y % 2 * 512 + 512, x % 2 * 512:x % 2 * 512 + 512]
+    else:
+        a = altitude_eq(n, x, y)
+    os.makedirs(f"{OUT}/eq/{n}", exist_ok=True); Image.fromarray(a).save(f"{OUT}/eq/{n}/{x}_{y}.png")
+
+
 def loin(n, x, y):
     T = 2 * R / 2**n
     S = s2((-R + x * T, R - (y + 1) * T, -R + (x + 1) * T, R - y * T), (1024, 1024))
@@ -229,20 +281,21 @@ def loin(n, x, y):
         ecrire(S[:3] * modele(np.load(f"{W}/rel/{n}_dir.npy", mmap_mode="r")[j:j + 1024, i:i + 1024].astype(np.float32)), n, x, y, 80)
 
 
-def reduire(n):
+def reduire(n, genre="img"):
     """Niveaux 10 à 7 : moyenne 2 × 2 du niveau supérieur."""
     import glob
-    P = {tuple(int(v) // 2 for v in os.path.basename(f)[:-5].split("_")) for f in glob.glob(f"{OUT}/img/{n + 1}/*.webp")}
-    os.makedirs(f"{OUT}/img/{n}", exist_ok=True)
+    P = {tuple(int(v) // 2 for v in os.path.basename(f)[:-5].split("_")) for f in glob.glob(f"{OUT}/{genre}/{n + 1}/*.webp")}
+    os.makedirs(f"{OUT}/{genre}/{n}", exist_ok=True)
     for x, y in P:
         im = Image.new("RGB", (2048, 2048), (205, 214, 224))
         for k in range(4):
-            c = f"{OUT}/img/{n + 1}/{2 * x + k % 2}_{2 * y + k // 2}.webp"
+            c = f"{OUT}/{genre}/{n + 1}/{2 * x + k % 2}_{2 * y + k // 2}.webp"
             if os.path.exists(c): im.paste(Image.open(c), (k % 2 * 1024, k // 2 * 1024))
-        im.resize((1024, 1024), Image.BOX).save(f"{OUT}/img/{n}/{x}_{y}.webp", quality=82, method=4)
+        im.resize((1024, 1024), Image.BOX).save(f"{OUT}/{genre}/{n}/{x}_{y}.webp", quality=82, method=4)
 
 
 def tache(a): (composer if a[0] in NIV else loin)(*a)
+def tache_nu(a): nu(*a) or eq(*a)
 
 
 if __name__ == "__main__":
@@ -251,10 +304,13 @@ if __name__ == "__main__":
     else:
         n = int(sys.argv[2])
         if n < 11:
-            reduire(n); sys.exit()
+            reduire(n, "nu" if sys.argv[1] == "nu" else "img")
+            if sys.argv[1] == "nu":
+                [eq(n, *map(int, f[:-5].split("_"))) for f in os.listdir(f"{OUT}/nu/{n}")]
+            sys.exit()
         if len(sys.argv) > 4:
-            tache((n, int(sys.argv[3]), int(sys.argv[4])))
+            (tache_nu if sys.argv[1] == "nu" else tache)((n, int(sys.argv[3]), int(sys.argv[4])))
         else:
             x0, y0, x1, y1 = tuiles(TOUS[n][0], n)
             with Pool(4) as p:
-                p.map(tache, [(n, x, y) for x in range(x0, x1) for y in range(y0, y1)], chunksize=1)
+                p.map(tache_nu if sys.argv[1] == "nu" else tache, [(n, x, y) for x in range(x0, x1) for y in range(y0, y1)], chunksize=1)

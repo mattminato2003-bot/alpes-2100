@@ -1,8 +1,8 @@
-"""Alpes 2100 : télécharge dans /tmp/w les données brutes de l'essai d'hiver d'Isola 2000 (environ 2,8 Go).
+"""Alpes 2100 : télécharge dans /tmp/w les données brutes de l'essai d'hiver d'Isola 2000 (environ 5,5 Go).
 
-Relief Mapterhorn, BD ORTHO HR et SPOT 2024 (Géoplateforme IGN), Sentinel-2 L2A des 24 et 26/01/2021 (sentinel-cogs, AWS).
+Relief Mapterhorn, BD ORTHO HR et SPOT 2024 (Géoplateforme IGN), Sentinel-2 L2A des 24 et 26/01/2021 et du 26/09/2023 (sentinel-cogs, AWS).
 Ordre : 15_hiver_isola_sources.py, puis 15_hiver_isola.py relief 15|14|13|12|11, 15_hiver_isola.py images 15 … 7,
-et 16_hiver_isola_relief.py."""
+15_hiver_isola.py nu 15 … 8, et 16_hiver_isola_relief.py."""
 import os, shutil, time, urllib.request, urllib.error, concurrent.futures as cf
 m = __import__("15_hiver_isola")
 os.makedirs(m.W + "/dl", exist_ok=True); os.makedirs(m.W + "/s2", exist_ok=True)
@@ -45,7 +45,8 @@ ajouter(L, m.SPOT, 16, m.CORE, 1, 4); ajouter(L, m.SPOT, 15, m.MID, 1, 4)
 ajouter(L, "mapterhorn", 16, m.DET, 1, 2); ajouter(L, "mapterhorn", 15, m.CORE, 6, 2); ajouter(L, "mapterhorn", 14, m.MID, 4, 2)
 ajouter(L, "mapterhorn", 13, (6.8, 43.95, 7.5, 44.45), 2, 2); ajouter(L, "mapterhorn", 12, m.GRAND, 2, 2)
 for z in (11, 10, 9, 8, 7): ajouter(L, "mapterhorn", z, m.GRAND, 1, 1)
-S = [(f"{S3}{p}/{b}.tif", f"{m.W}/s2/{t}_{b}.tif") for t, p in SCENES.items() for b in ("B02", "B03", "B04", "B11")]
+SCENES |= {"E" + t: f"{z}/T/{t}/2023/9/S2A_{z}T{t}_20230926_0_L2A" for t, z in (("LP", 32), ("LQ", 32), ("GK", 31), ("GJ", 31))}  # sol sans neige
+S = [(f"{S3}{p}/{b}.tif", f"{m.W}/s2/{t}_{b}.tif") for t, p in SCENES.items() for b in ("B02", "B03", "B04", "B11") if b != "B11" or t[0] != "E"]
 with cf.ThreadPoolExecutor(20) as p: list(p.map(prendre, L))
 with cf.ThreadPoolExecutor(4) as p: list(p.map(prendre, S))
 print(len(L), "tuiles,", len(S), "bandes")

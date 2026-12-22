@@ -1,6 +1,7 @@
 /* Isola 2000 en hiver : essai de rendu (MapLibre, relief et images d'hiver servis à côté de la page). */
 import * as maplibregl from '../lib/maplibre-gl.js';
 import { DEM } from './tuiles.js';
+import { ALTS, CLIMAT } from './climat.js';
 
 const $ = id => document.getElementById(id);
 const base = new URL('..', import.meta.url).href;
@@ -26,7 +27,7 @@ function memo(max, faire) {
   };
 }
 const brut = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' };
-const planche = memo(PETIT ? 4 : 10, async nom => {
+const planche = memo(PETIT ? 6 : 18, async nom => {
   const r = await fetch(`${base}t/${nom}.webp`);
   if (!r.ok) throw new Error(`${nom} : ${r.status}`);
   return createImageBitmap(await r.blob(), brut);
@@ -44,7 +45,58 @@ const altitudes = memo(24, async cle => {
   for (let i = 0; i < h.length; i++) h[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256;
   return h;
 });
-maplibregl.addProtocol('hiver', async ({ url }) => ({ data: await tuile('i', ...url.split('//')[1].split('/').map(Number)) }));
+
+/* Neige durable : l'image enneigée est posée sur le sol nu là où la période garde assez de jours de neige.
+   Chaque tuile porte son « altitude équivalente » (altitude + versant + creux et parois) codée (h - 800) / 9 m. */
+const etat = { p: 'hist', s: 'f' };
+const cleClimat = () => etat.p === 'hist' ? 'hist' : `${etat.p}-${etat.s}`;
+const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function joursA(v, h) {
+  const x = Math.min(ALTS.length - 1, Math.max(0, (h - ALTS[0]) / 100)), i = Math.floor(x), j = Math.min(i + 1, ALTS.length - 1);
+  return v[i] + (v[j] - v[i]) * (x - i);
+}
+/* bruit répétable de 512 px, valeurs réparties également de 0 à 1 : dessine un bord en taches et langues */
+const BRUIT = (() => {
+  const T = 512, b = new Float32Array(T * T); let g = 7;
+  const alea = () => (g = g * 16807 % 2147483647) / 2147483647;
+  for (let n = 8, a = 1; n <= 256; n *= 2, a *= .62) {
+    const c = Float32Array.from({ length: n * n }, alea), e = T / n;
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const i = Math.floor(x / e), j = Math.floor(y / e), u = lisse(0, 1, x / e - i), v = lisse(0, 1, y / e - j), k = (i + 1) % n, l = (j + 1) % n;
+      b[y * T + x] += a * ((c[j * n + i] * (1 - u) + c[j * n + k] * u) * (1 - v) + (c[l * n + i] * (1 - u) + c[l * n + k] * u) * v);
+    }
+  }
+  const o = Uint32Array.from(b, (_, i) => i).sort((p, q) => b[p] - b[q]), r = new Uint8Array(b.length);
+  o.forEach((i, k) => { r[i] = Math.floor(k / o.length * 256); });
+  return r;
+})();
+async function composer(z, x, y) {
+  if (etat.p === 'photo') return tuile('i', z, x, y);
+  const v = CLIMAT[cleClimat()].jours;
+  const part = Float32Array.from({ length: 256 }, (_, i) => lisse(40, 150, joursA(v, 800 + 9 * i)) * 256);
+  const d = z === 11 ? 1 : 0, zn = z - d, xn = x >> d, yn = y >> d, e = 1 << d, ox = x % e, oy = y % e;  // le sol nu s'arrête au niveau 10 au loin
+  const [hiver, nue] = await Promise.all([tuile('i', z, x, y), planche(`n${zn}_${xn >> 1}_${yn >> 1}`)]);
+  const a = xn % 2, b = yn % 2, M = 512;
+  const m = new OffscreenCanvas(M, M).getContext('2d', { willReadFrequently: true });
+  m.drawImage(nue, (b * 2 + a) * M + ox * M / e, 2048 + oy * M / e, M / e, M / e, 0, 0, M, M);
+  const im = m.getImageData(0, 0, M, M), q = im.data;
+  const pas = 2 ** (15 - z) * .4, x0 = x * M * pas % 512, y0 = y * M * pas % 512;
+  for (let j = 0, i = 0; j < M; j++) {
+    const l = (Math.floor(y0 + j * pas) & 511) << 9;
+    for (let k = 0; k < M; k++, i += 4) {
+      const c = (part[q[i]] - BRUIT[l | (Math.floor(x0 + k * pas) & 511)] + 18) * 7.1;
+      q[i + 3] = c < 0 ? 0 : c > 255 ? 255 : c;
+    }
+  }
+  m.putImageData(im, 0, 0);
+  const c = new OffscreenCanvas(1024, 1024).getContext('2d');
+  c.drawImage(m.canvas, 0, 0, 1024, 1024);
+  c.globalCompositeOperation = 'source-in'; c.drawImage(hiver, 0, 0);
+  c.globalCompositeOperation = 'destination-over'; c.drawImage(nue, a * 1024 + ox * 1024 / e, b * 1024 + oy * 1024 / e, 1024 / e, 1024 / e, 0, 0, 1024, 1024);
+  hiver.close();
+  return c.canvas.transferToImageBitmap();
+}
+maplibregl.addProtocol('hiver', async ({ url }) => ({ data: await composer(...url.split('//')[1].split('/').map(Number)) }));
 maplibregl.addProtocol('relief', async ({ url }) => {
   const [z, x, y] = url.split('//')[1].split('/').map(Number);
   if (dispo.has(`${z}/${x}_${y}`)) return { data: await tuile('d', z, x, y) };
@@ -79,19 +131,18 @@ for (const [id, [minzoom, maxzoom, bounds]] of Object.entries(ETAGES)) {
   layers.push({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } });
 }
 
-/* Points de vue : position de l'œil (lon, lat, m) puis point visé (lon, lat, m). */
+/* Points de vue : position de l'œil (lon, lat, m) puis point visé, posé sur le sol (lon, lat, m). */
 const VUES = [
-  { nom: 'Mont Malinvern', de: [7.186, 44.1795, 2930], a: [7.1893, 44.199, 2700] },
-  { nom: 'Vue d’ensemble', de: [7.085, 44.135, 4300], a: [7.172, 44.196, 2150] },
-  { nom: 'La station', de: [7.131, 44.1995, 2820], a: [7.163, 44.183, 2150] },
-  { nom: 'Crêtes de l’est', de: [7.180, 44.176, 2950], a: [7.2047, 44.1823, 2600] }
+  { nom: 'Vue d’ensemble', de: [7.100, 44.140, 4300], a: [7.166, 44.191, 2130] },
+  { nom: 'La station', de: [7.131, 44.1995, 2900], a: [7.158, 44.1855, 2010] },
+  { nom: 'Mont Malinvern', de: [7.184, 44.1775, 3250], a: [7.1889, 44.1986, 2900] },
+  { nom: 'Crêtes de l’est', de: [7.180, 44.176, 3080], a: [7.2047, 44.1823, 2860] }
 ];
-const SOMMETS = [['Mont Malinvern', 2939, 7.18925, 44.1993], ['Isola 2000', 2000, 7.158, 44.187], ['Mont Mounier', 2817, 6.9719, 44.15431], ['Cime du Gélas', 3143, 7.3839, 44.1233]];
+const SOMMETS = [['Mont Malinvern', 2939, 7.1889, 44.1986], ['Isola 2000', 2000, 7.158, 44.187], ['Mont Mounier', 2817, 6.9719, 44.15431]];
 
-const vers = v => map.calculateCameraOptionsFromTo(v.de.slice(0, 2), v.de[2], v.a.slice(0, 2), v.a[2]);
 const map = new maplibregl.Map({
-  container: 'carte', attributionControl: false, center: [7.158, 44.187], zoom: 13, pitch: 70, maxPitch: 84, minZoom: 9.5, maxZoom: 17.5,
-  maxBounds: [[6.6, 43.7], [7.75, 44.65]], pixelRatio: Math.min(devicePixelRatio, 2), centerClampedToGround: false,
+  container: 'carte', attributionControl: false, center: [7.166, 44.191], zoom: 12.4, pitch: 62, maxPitch: 80, minZoom: 10, maxZoom: 17,
+  maxBounds: [[6.35, 43.5], [7.95, 44.85]], pixelRatio: Math.min(devicePixelRatio, 1.5), dragRotate: true, doubleClickZoom: false,
   canvasContextAttributes: { antialias: true },
   style: {
     version: 8, sources, layers, terrain: { source: 'relief', exaggeration: 1 },
@@ -99,73 +150,84 @@ const map = new maplibregl.Map({
   }
 });
 /* Finesse des tuiles selon leur vraie distance à l'œil : MapLibre la règle sur le centre de la vue, ce qui rend flou
-   le premier plan d'une vue rasante. Sur téléphone, un demi-niveau de moins. */
-const PLUS = PETIT ? 0 : .5;
-const finesse = (centre, d2, dz, dc) => centre + PLUS + Math.min(3.5, Math.log2(dc / Math.max(1e-9, Math.hypot(d2, dz * .6))));
+   le premier plan d'une vue rasante. */
+const PLUS = PETIT ? -.4 : .2;
+const finesse = (centre, d2, dz, dc) => centre + PLUS + Math.min(3, Math.log2(dc / Math.max(1e-9, Math.hypot(d2, dz * .6))));
 map.on('style.load', () => { for (const id in sources) map.getSource(id).calculateTileZoom = finesse; });
 window.HIVER = map;
 
-let vue = 0, tour = 0;
+/* ---- Période et scénario ---- */
+const nf = n => n.toLocaleString('fr-FR');
+const NOMS = { hist: '1986-2005', 2050: '2050', 2100: '2100', photo: '26 janvier 2021' };
+$('barres').innerHTML = [2500, 2000, 1800].map(h => `<div data-h="${h}"><span>${nf(h)} m</span><i><b></b><u></u></i><span></span></div>`).join('');
+function afficher() {
+  const photo = etat.p === 'photo', futur = etat.p === '2050' || etat.p === '2100', c = CLIMAT[photo ? 'hist' : cleClimat()];
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === etat.p));
+  document.querySelectorAll('[data-s]').forEach(b => { b.disabled = !futur; b.setAttribute('aria-pressed', futur && b.dataset.s === etat.s); });
+  $('etat').textContent = NOMS[etat.p] + (futur ? `, émissions ${etat.s === 'f' ? 'fortes' : 'modérées'}` : '');
+  $('limite').textContent = photo ? 'Un vrai jour d’hiver' : c.seuil ? `Dès ${nf(Math.round(c.seuil / 50) * 50)} m` : 'Plus nulle part';
+  $('phrase').textContent = photo ? 'La neige vue par satellite ce jour-là, pas une moyenne. Les barres restent celles de 1986-2005.'
+    : c.seuil ? 'la neige tient au moins 100 jours par an, en moyenne sur les versants.' : 'la neige ne tient 100 jours par an, même à 2 500 m. Il en reste des plaques, moins longtemps.';
+  $('barres').querySelectorAll('div').forEach(d => {
+    const h = +d.dataset.h, j = joursA(c.jours, h), r = joursA(CLIMAT.hist.jours, h);
+    d.querySelector('b').style.width = `${j / 1.8}%`; d.querySelector('u').style.left = `${r / 1.8}%`; d.lastElementChild.textContent = `${Math.round(j)} j`;
+  });
+}
+function changer(quoi) {
+  Object.assign(etat, quoi); afficher(); attendre();
+  for (const id in ETAGES) map.refreshTiles(id);
+}
+document.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => changer({ p: b.dataset.p }); });
+document.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => changer({ s: b.dataset.s }); });
+
+/* ---- Caméra ---- */
+const duree = ms => reduit ? 0 : ms;
 const boutons = VUES.map((v, i) => {
   const b = document.createElement('button');
   b.textContent = v.nom; b.onclick = () => aller(i); $('vues').append(b);
   return b;
 });
+const choisi = i => boutons.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
 function aller(i, direct) {
-  arreter(); vue = i;
-  boutons.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-  if (!direct) boutons[i].scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduit ? 'auto' : 'smooth' });
-  const c = vers(VUES[i]);
-  if (direct || reduit) map.jumpTo(c); else map.flyTo({ ...c, duration: 3500, curve: 1.1, essential: true });
+  const v = VUES[i], c = map.calculateCameraOptionsFromTo(v.de.slice(0, 2), v.de[2], v.a.slice(0, 2), v.a[2]);
+  delete c.elevation;  // le centre reste posé sur le relief
+  c.pitch = Math.min(c.pitch, 80);
+  if (PETIT || innerWidth < 760) c.zoom -= .5;
+  if (direct || reduit) map.jumpTo(c); else map.flyTo({ ...c, duration: 2800, curve: 1.15, essential: true });
+  choisi(i);
 }
-function arreter() { cancelAnimationFrame(tour); tour = 0; $('survol').setAttribute('aria-pressed', false); }
-/* Survol : tour complet autour du point visé en 80 s, en passant toujours 250 m au-dessus du sol. */
-async function sol(lon, lat) {
-  const n = 2 ** 12, x = (lon + 180) / 360 * n, r = lat * Math.PI / 180, y = (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n;
-  const cle = `12/${Math.floor(x)}_${Math.floor(y)}`;
-  return dispo.has(cle) ? (await altitudes(cle))[Math.floor(y % 1 * 512) * 512 + Math.floor(x % 1 * 512)] - 32768 : 0;
-}
-$('survol').onclick = async () => {
-  if (tour) return arreter();
-  const v = VUES[vue], kx = 111320 * Math.cos(v.a[1] * Math.PI / 180), ky = 111132;
-  const dx = (v.de[0] - v.a[0]) * kx, dy = (v.de[1] - v.a[1]) * ky, ray = Math.hypot(dx, dy), a0 = Math.atan2(dy, dx), N = 72;
-  const pos = a => [v.a[0] + ray * Math.cos(a) / kx, v.a[1] + ray * Math.sin(a) / ky];
-  $('survol').setAttribute('aria-pressed', true); tour = -1;
-  const g = await Promise.all(Array.from({ length: N }, (_, i) => sol(...pos(a0 + i / N * 2 * Math.PI))));
-  if (tour !== -1) return;
-  const h = g.map((_, i) => Math.max(v.de[2], ...[-3, -2, -1, 0, 1, 2, 3].map(k => g[(i + k + N) % N] + 250)));
-  const m = h.map((_, i) => [-2, -1, 0, 1, 2].reduce((s, k) => s + h[(i + k + N) % N], 0) / 5);
-  boutons.forEach((b, k) => b.setAttribute('aria-pressed', k === vue)); map.stop();
-  let t0 = performance.now(), p = 0;
-  const pas = t => {
-    p = (p + Math.max(0, Math.min(t - t0, 60)) / 80000) % 1; t0 = t;
-    const i = Math.floor(p * N), f = p * N - i, alt = m[i] * (1 - f) + m[(i + 1) % N] * f;
-    map.jumpTo(vers({ de: [...pos(a0 + p * 2 * Math.PI), alt], a: v.a })); tour = requestAnimationFrame(pas);
-  };
-  tour = requestAnimationFrame(pas);
+const GESTES = {
+  gauche: () => ({ bearing: map.getBearing() - 30 }), droite: () => ({ bearing: map.getBearing() + 30 }),
+  haut: () => ({ pitch: Math.min(80, map.getPitch() + 12) }), bas: () => ({ pitch: Math.max(0, map.getPitch() - 12) }),
+  plus: () => ({ zoom: map.getZoom() + .7 }), moins: () => ({ zoom: map.getZoom() - .7 })
 };
-for (const e of ['mousedown', 'touchstart', 'wheel']) map.on(e, () => { if (tour) arreter(); boutons.forEach(b => b.setAttribute('aria-pressed', false)); });
+document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { choisi(-1); map.easeTo({ ...GESTES[b.dataset.n](), duration: duree(450) }); }; });
+map.on('dblclick', e => { choisi(-1); map.easeTo({ center: e.lngLat, zoom: map.getZoom() + .8, duration: duree(700) }); });
 
-const reperes = SOMMETS.map(([nom, alt, lon, lat]) => {
+/* « Déplacer » : le glissement fait avancer la carte (clic droit pour tourner). « Tourner » : il fait pivoter autour du centre. */
+let tourne = false, prise = null;
+function mode(t) {
+  tourne = t; $('tourner').setAttribute('aria-pressed', t); $('glisser').setAttribute('aria-pressed', !t);
+  if (t) map.dragPan.disable(); else map.dragPan.enable();
+}
+$('tourner').onclick = () => mode(true); $('glisser').onclick = () => mode(false);
+const toile = map.getCanvasContainer();
+toile.addEventListener('pointerdown', e => { choisi(-1); prise = tourne && e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null; });
+addEventListener('pointermove', e => {
+  if (!prise || e.pointerId !== prise.id) return;
+  map.jumpTo({ bearing: map.getBearing() + (e.clientX - prise.x) * .35, pitch: Math.min(80, Math.max(0, map.getPitch() - (e.clientY - prise.y) * .25)) });
+  prise.x = e.clientX; prise.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { prise = null; });
+toile.addEventListener('pointerdown', e => { if (!e.isPrimary) prise = null; });  // deux doigts : gestes de la carte
+
+SOMMETS.forEach(([nom, alt, lon, lat]) => {
   const d = document.createElement('div'); d.className = 'sommet'; d.textContent = nom;
-  const s = document.createElement('span'); s.textContent = `${alt.toLocaleString('fr-FR')} m`; d.append(s);
-  return new maplibregl.Marker({ element: d, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([lon, lat]).addTo(map);
+  const s = document.createElement('span'); s.textContent = `${nf(alt)} m`; d.append(s);
+  new maplibregl.Marker({ element: d, anchor: 'bottom', opacityWhenCovered: '0' }).setLngLat([lon, lat]).addTo(map);
 });
-$('noms').onclick = () => {
-  const on = $('noms').getAttribute('aria-pressed') !== 'true';
-  $('noms').setAttribute('aria-pressed', on); reperes.forEach(r => { r.getElement().hidden = !on; });
-};
 
-/* Attente : part des tuiles demandées déjà reçues. */
-let demandees = 0, recues = 0;
-map.on('dataloading', e => { if (e.tile) demandees++; });
-const fini = () => { $('attente').hidden = true; };
-map.on('data', e => {
-  if (!e.tile) return;
-  recues++; const part = recues / Math.max(demandees, 12);
-  $('attente').querySelector('b').style.width = `${Math.max(4, Math.min(100, 100 * part))}%`;
-  if (recues > 40 && part > .85) fini();
-});
-map.once('idle', fini);
+function attendre() { $('attente').hidden = false; map.once('idle', () => { $('attente').hidden = true; }); }
 map.on('error', e => console.warn('carte', e.error?.message));
-aller(0, true);
+new ResizeObserver(() => map.resize()).observe($('scene'));
+afficher(); attendre(); aller(0, true);
