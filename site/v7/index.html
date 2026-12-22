@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alpes 2100 — La neige des Alpes face au changement climatique</title>
+<meta name="description" content="Atlas climatique des Alpes françaises : comment la neige naturelle a changé depuis 1961 et pourrait changer d'ici 2100, selon l'altitude, le territoire et le niveau d'émissions. Relief 3D, questions en langage courant, récit en cinq étapes. Données Copernicus C3S.">
+<link rel="preconnect" href="https://tiles.mapterhorn.com" crossorigin>
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../data/climat.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="../v4/lib/maplibre-gl.mjs">
+<link href="../v4/lib/maplibre-gl.css" rel="stylesheet">
+<link href="css/atlas.css?v=7.0" rel="stylesheet">
+</head>
+<body data-space="accueil">
+<script>{const h=decodeURIComponent(location.hash.slice(1)).split("?")[0];if(h)document.body.dataset.space={explorer:"carte",territoires:"carte",projections:"carte",questions:"carte",climat:"recit",labo:"donnees",analyses:"donnees"}[h]||h}</script>
+<div id="app">
+  <div id="map" class="map" aria-label="Relief 3D des Alpes françaises"></div>
+  <div id="cmpBar" class="cmp-bar" role="slider" tabindex="0" aria-label="Curseur de comparaison" aria-valuemin="0" aria-valuemax="100" hidden><span></span></div>
+  <div class="cmp-lab l" id="cmpLabA" hidden></div><div class="cmp-lab r" id="cmpLabB" hidden></div>
+
+
+  <nav id="rail" class="rail" aria-label="Outils">
+    <button data-r="layers" title="Couches et réglages" aria-label="Couches et réglages"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Couches</span></button>
+    <button data-r="info" title="Analyse du point sélectionné" aria-label="Analyse du point sélectionné"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Analyse</span></button>
+    <button data-r="cmp" title="Comparer deux cartes (rideau)" aria-label="Comparer deux cartes"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/></svg><span>Comparer</span></button>
+    <button data-r="cut" title="Coupe topographique" aria-label="Coupe topographique"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l5-8 4 5 3-4 8 7"/><path d="M2 21h20"/></svg><span>Coupe</span></button>
+    <i></i>
+    <button data-r="legend" title="Afficher ou masquer la légende" aria-label="Légende" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10"/></svg><span>Légende</span></button>
+    <button data-r="fs" title="Exploration plein écran (Échap pour sortir)" aria-label="Exploration plein écran"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Plein écran</span></button>
+  </nav>
+  <button id="fsExit" class="fsexit" hidden aria-label="Quitter le plein écran">Quitter le plein écran <kbd>Échap</kbd></button>
+  <header class="top">
+    <a class="brand" href="#accueil" data-space="accueil" title="Accueil"><b>Alpes 2100</b></a>
+    <nav class="spaces" aria-label="Espaces de l'atlas">
+      <a href="#accueil" data-space="accueil"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Accueil</span></a>
+      <a href="#carte" data-space="carte"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"/></svg><span>Carte</span></a>
+      <a href="#recit" data-space="recit"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h7a1 1 0 0 1 1 1v14a2 2 0 0 0-2-2H4z M20 5h-7a1 1 0 0 0-1 1v14a2 2 0 0 1 2-2h6z"/></svg><span>Récit</span></a>
+      <a href="#immersion" data-space="immersion" title="Immersion 3D photoréaliste dans cinq stations"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9"/></svg><span>Immersion<span class="lg">&nbsp;3D</span></span></a>
+      <a href="#donnees" data-space="donnees"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 20V11 M10 20V4 M16 20v-7 M21 20H3"/></svg><span>Données<span class="lg">&nbsp;climatiques</span></span></a>
+      <a href="#methode" data-space="methode"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5 M12 8v.01"/></svg><span>Méthode</span></a>
+    </nav>
+    <div class="search"><input id="q" type="search" placeholder="Station, commune, sommet" autocomplete="off" aria-label="Rechercher un lieu"><ul id="qres" role="listbox" hidden></ul></div>
+    <div class="modes" role="group" aria-label="Niveau de détail"><button data-mode="0" title="Lecture simple : l'essentiel, sans statistiques avancées">Découvrir</button><button data-mode="1" title="Mode expert : dispersion des modèles, écarts relatifs, analyses statistiques">Expert</button></div>
+    <button class="askbtn" id="bAsk" aria-pressed="false" title="Poser une question aux données (depuis n'importe quelle page)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Assistant</button>
+  </header>
+
+  <section id="hero" class="hero" aria-label="Présentation">
+    <h1>Combien de temps la neige tiendra‑t‑elle encore sur les Alpes&nbsp;?</h1>
+    <div class="hrep" aria-live="polite"><p id="hAvant">Dans les Alpes françaises, la neige tient 100 jours par an à partir de</p><strong class="big" id="hAlt">&nbsp;</strong><p id="hApres">&nbsp;</p></div>
+    <div class="hsteps" id="hSteps" role="group" aria-label="Période montrée sur le relief"></div>
+    <div class="hleg" id="hLeg"></div>
+    <div class="row"><button class="btn pri" data-go="carte">Explorer la carte</button><a href="#recit" data-go="recit">Suivre le récit en 5 étapes</a><a href="#questions" data-go="questions">Poser une question</a></div>
+    <p class="note" id="heroNote"></p>
+  </section>
+
+  <section id="ask" class="ask" hidden aria-label="Assistant : questions aux données">
+    <div class="ah"><h2>Assistant</h2><div><button class="btn sm" id="qReset" title="Effacer la conversation">Nouvelle conversation</button><button class="ic" id="askClose" aria-label="Fermer l'assistant" title="Fermer (Échap)">×</button></div></div>
+    <div class="ab" id="qBody"><div id="qHello"></div><div id="qLog" aria-live="polite"></div></div>
+    <form id="qForm" class="af"><input id="qIn" type="text" autocomplete="off" maxlength="300" placeholder="Ex. : combien de jours de neige à 1 500 m en Isère en 2050 ?" aria-label="Votre question"><button id="qSend" class="btn pri" type="submit">Demander</button></form>
+  </section>
+
+  <aside id="layers" class="side l" hidden>
+    <div class="ph"><h2>Couches</h2><button class="ic" data-close-panel="layers" aria-label="Fermer le panneau">×</button></div>
+    <div class="pb">
+      <div class="seg v" id="sVar"><button data-v="jours"><span>Jours de neige au sol</span><small>au moins 30 cm</small></button><button data-v="neige"><span>Neige tombée</span><small>mm d'eau, nov.-avril</small></button><button data-v="temp"><span>Température hivernale</span><small>°C, nov.-avril</small></button></div>
+      <label class="lab">Afficher</label>
+      <div class="seg" id="sMode"><button data-v="abs">La valeur</button><button data-v="delta">Le changement</button><button data-v="pct" class="xp">En %</button></div>
+      <label class="lab">Émissions de gaz à effet de serre <span class="hint" id="sScnH">futur seulement</span></label>
+      <div class="seg" id="sScn"><button data-v="RCP4.5">Modérées<small>RCP4.5</small></button><button data-v="RCP8.5">Fortes<small>RCP8.5</small></button></div>
+      <div class="xp"><label class="lab">Statistique de l'ensemble de modèles</label>
+      <div class="seg" id="sStat"><button data-v="q10">Q10</button><button data-v="moy">Moyenne</button><button data-v="q90">Q90</button></div></div>
+      <label class="lab">Seuil d'enneigement <span class="hint">en jours par an</span></label>
+      <div class="seg" id="sSeuil"><button data-v="30">30</button><button data-v="60">60</button><button data-v="90">90</button><button data-v="100">100</button><button data-v="120">120</button></div>
+      <label class="lab">Ce qui est dessiné</label>
+      <div class="chk" id="sLayers">
+        <label><input type="checkbox" data-l="img" checked> Image satellite Sentinel-2</label>
+        <label><input type="checkbox" data-l="data" checked> Données climatiques drapées</label>
+        <label><input type="checkbox" data-l="seuil" checked> Ligne de seuil (bleue : référence)</label>
+        <label><input type="checkbox" data-l="perte" checked> Rayures : surfaces qui perdent le seuil</label>
+        <label title="Estimation : décalage d'altitude par exposition observé par Sentinel-2 (2018-2025)"><input type="checkbox" data-l="expo" checked> Exposition des versants <small>(nord plus enneigé, sud moins ; estimation)</small></label>
+        <label><input type="checkbox" data-l="attenue" checked> Atténuer l'image satellite sous les données</label>
+        <label><input type="checkbox" data-l="relief" checked> Ombrage du relief</label>
+        <label><input type="checkbox" data-l="deps" checked> Limites départementales</label>
+        <label><input type="checkbox" data-l="villes" checked> Villes</label>
+        <label><input type="checkbox" data-l="stations" checked> Stations de ski</label>
+        <label><input type="checkbox" data-l="sommets" checked> Sommets</label>
+        <label><input type="checkbox" data-l="hydro" checked> Rivières et lacs</label>
+        <label><input type="checkbox" data-l="frontieres" checked> Frontières nationales</label>
+      </div>
+      <label class="lab">Couleurs du relief</label>
+      <div class="seg" id="sPal"><button data-v="neige">Neige<small>roche → blanc</small></button><button data-v="contraste">Contraste<small>sable → bleu nuit</small></button></div>
+      <label class="lab" for="sOp">Opacité des données</label>
+      <input type="range" id="sOp" min="0" max="100" value="85">
+      <label class="lab" for="sEx">Exagération verticale <b id="exV">×1,3</b></label>
+      <input type="range" id="sEx" min="10" max="25" value="13">
+      <div class="tools"><button class="btn sm pri" id="bAnim">Animer la remontée des 100 jours</button><button class="btn sm" id="bDim" aria-pressed="true">3D</button><button class="btn sm" id="bCut">Coupe topographique</button><button class="btn sm" id="bReset">Vue d'ensemble</button></div>
+    </div>
+  </aside>
+
+  <aside id="info" class="side r" hidden>
+    <div class="ph"><div><h2 id="iTitle">Savoie</h2><p class="ctx" id="iCtx"></p></div><button class="ic" data-close-panel="info" aria-label="Fermer le panneau">×</button></div>
+    <div class="pb">
+      <div class="alt"><label class="lab" for="sAlt">Altitude</label><input type="range" id="sAlt" min="600" max="3100" step="100" value="1800"><b id="altV">1 800 m</b></div>
+      <div class="kp" id="iKpis"></div>
+      <div class="fig-h"><h3>Selon l'altitude</h3><div class="seg mini" id="pVar"><button data-v="jours">Jours</button><button data-v="neige">Neige</button><button data-v="temp">Temp.</button></div></div>
+      <div class="fig" id="fProf"><svg></svg></div>
+      <p class="src" id="profSrc"></p>
+      <div class="fig-h"><h3>De 1961 à 2100</h3></div>
+      <div class="fig" id="fTraj"><svg></svg></div>
+      <p class="src" id="trajSrc"></p>
+      <div id="iStation"></div>
+      <p class="tools"><button class="btn sm" id="bFiche">Fiche imprimable (PDF)</button><button class="btn sm" id="bLink">Copier le lien de cette vue</button></p>
+    </div>
+  </aside>
+
+  <div id="legend" class="legend"></div>
+  <div id="cut" class="cut" hidden><div class="cut-h"><div><h3>Coupe topographique</h3><p class="ctx" id="cutCtx"></p></div><button class="ic" id="cutClose" aria-label="Fermer la coupe">×</button></div><div class="fig" id="fCut"><svg></svg></div></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="pick" class="pick" hidden></div>
+
+  <div id="time" class="time">
+    <button class="play" id="play" aria-label="Lecture"><svg viewBox="0 0 16 16" width="14" height="14"><path id="playI" d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>
+    <div class="tleft"><div class="seg mini" id="tMode" role="group" aria-label="Type de frise"><button data-v="climat" title="Moyennes climatiques : passé reconstitué sur 30 saisons, puis projections sur 20 ans">Climat</button><button data-v="saisons" title="Chaque saison du passé reconstitué (1961-1962 à 2014-2015)">Saisons</button></div>
+      <select id="speed" aria-label="Vitesse de lecture"><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select></div>
+    <div class="tl" id="tl" role="slider" tabindex="0" aria-label="Période">
+      <div class="tin"></div>
+      <div class="th" id="th"></div>
+      <p class="tcap" id="tCap"></p>
+    </div>
+    <div class="tright"><div class="tnow"><b id="tLab">2081-2100</b><span id="tSub"></span></div><div class="seg mini tscn" id="tScn" role="group" aria-label="Émissions, pour les périodes futures" title="Niveau d'émissions (périodes futures)"><button data-v="RCP4.5">Modérées</button><button data-v="RCP8.5">Fortes</button></div>
+      <label class="tlisse" id="tLisse" title="Moyenne des 10 dernières saisons, pour voir la tendance de fond"><input type="checkbox" checked> Moyenne<span class="lg"> sur 10 saisons</span></label></div>
+  </div>
+
+  <div id="cmpCtl" class="cmpctl" hidden></div>
+  <section id="story" class="story" hidden><div id="chapters"></div></section>
+  <nav id="storyNav" class="storynav" hidden></nav>
+
+  <section id="donnees" class="labo donnees" hidden aria-label="Données climatiques">
+    <div class="lh"><h2>Données climatiques</h2><nav class="tabs" id="dTabs" role="tablist"></nav><div class="lctx" id="dCtx"></div><button class="ic" data-close="donnees" aria-label="Fermer">×</button></div>
+    <div class="lb" id="dBody">
+      <div class="lctl dctl" id="dCtl"></div>
+      <p class="dintro">Chaque graphique porte une lecture courte, son unité, sa source et ses limites. Les lectures sont calculées par le site à partir des données, comme les réponses de l'assistant. Survolez un graphique pour lire les valeurs.</p>
+      <div class="dcards" id="dCards"></div>
+      <details class="adv" id="dAdv"><summary>Analyses avancées : statistiques détaillées, anomalies par tranche, dispersion des modèles, corrélations</summary>
+        <section id="labo" class="labo-in"><div class="lh"><nav class="tabs" id="lTabs" role="tablist"></nav><div class="lctx" id="lCtx"></div></div><div class="lb" id="lBody"></div></section>
+      </details>
+    </div>
+  </section>
+  <section id="immersion" class="labo imm" hidden aria-label="Immersion 3D dans les stations">
+    <div class="lh"><h2>Immersion 3D</h2><nav class="tabs" id="imTabs" role="tablist" aria-label="Station"></nav><a class="lctx" id="imOut" href="../immersion/" target="_blank" rel="noopener" title="Ouvrir l'immersion dans un nouvel onglet">Ouvrir dans un onglet ↗</a><button class="btn sm" data-close="immersion" title="Revenir à la carte (Échap)">Retour à la carte</button></div>
+    <div class="imf" id="imFrame"></div>
+  </section>
+  <section id="methode" class="labo" hidden>
+    <div class="lh"><h2>Méthode : d'où viennent les chiffres, et leurs limites</h2><button class="ic" data-close="methode" aria-label="Fermer">×</button></div>
+    <div class="lb doc" id="mBody"></div>
+  </section>
+
+  <div id="tip" class="tip" role="tooltip"></div>
+  <div id="fiche" class="fiche" hidden></div>
+  <div id="boot" class="boot"><div><span id="bootMsg">Chargement des données climatiques…</span><i id="bootBar"></i></div></div>
+</div>
+<script type="module" src="js/boot.mjs?v=7.0"></script>
+</body>
+</html>

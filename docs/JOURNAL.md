@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 2026-12-22 — v7 : nouvelle direction artistique et moteur de drapé hors du fil principal (site/v7/)
+- Demande de l'utilisateur : perfectionner le site le plus possible. Version à part : la v6 n'est pas modifiée et reste la page d'accueil du site tant que l'utilisateur n'a pas comparé.
+- Carte : territoire hivernal sombre et froid, où la seule neige visible est la donnée (roche brune → bleu → blanc) ; corail = perte ou réchauffement. La palette de la v6 reste au choix (Couches › Couleurs du relief).
+- Accueil : la carte occupe tout l'écran, trois états à comparer (fin du XXᵉ siècle, 2081-2100 modérées, fortes), un seul chiffre fort.
+- Interface : panneaux opaques rangés sur les bords du cadre (barre du haut, outils nommés à gauche, frise en bas, comparateur en bandeau sous les cartes). Police Archivo hébergée sur le site (licence OFL).
+- Téléphone : onglets en bas, panneaux en feuilles, recherche et mode Expert accessibles.
+- Vitesse : lecture du relief et coloration des tuiles dans des Web Workers (`js/clim-worker.js`, calculs partagés dans `js/clim.js`) ; scripts et données chargés en parallèle. Changement de période sur 36 tuiles : 0 ms de blocage de la page contre environ 280 ms en v6.
+- Défauts de la v6 corrigés dans la v7 : bouton Expert masqué par la feuille de style, graphiques redessinés avec d'anciennes valeurs à l'ouverture d'un panneau, couleur neutre des écarts décalée d'environ 11 jours par rapport à zéro, texte de la méthode en contradiction avec l'exposition, lecture qui démarrait après avoir quitté l'étape 2 du récit.
+- Non-régression (voir `docs/NON_REGRESSION.md`, section v7) : aucun écart de chiffre avec la v6.
+
 ## 2026-12-14 — Immersion : Val Thorens, L'Alpe d'Huez, Isola 2000
 - Demande de l'utilisateur après validation de Chamonix (« fais ça pour le reste ») : même espace, sélecteur de station, données du département de chaque station, points de vue, sommets et repères propres. Chamonix inchangée.
 
