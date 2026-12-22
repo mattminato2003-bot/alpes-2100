@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Isola 2000 en hiver</title>
+<meta name="claude:search" content="Carte 3D d'Isola 2000 et du Mercantour où l'on choisit la période (1986-2005, 2050, 2100) et où la neige durable recule sur le relief réel. Un panneau donne l'altitude de la neige, le nombre de jours et deux scénarios d'émissions ; des boutons servent à zoomer, tourner et incliner. Simulateur d'enneigement, carte satellite d'hiver.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--encre:#0f2740;--doux:#52687d;--trait:#d5e0ea;--fond:#fff;--givre:#eaf2f9;--bleu:#0b62c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--fond);color:var(--encre);font:500 16px/1.45 Barlow,"Segoe UI",system-ui,sans-serif}
+body{display:grid;grid-template-columns:340px minmax(0,1fr);overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;padding:0 10px}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+#panneau{order:-1;height:100%;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;gap:20px;border-right:1px solid var(--trait)}
+h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.choix{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--givre);border-radius:12px;padding:4px;gap:2px}
+.choix button{border-radius:9px;font-weight:600;white-space:nowrap}
+.choix button:hover{background:#d7e6f4}
+.choix button[aria-pressed=true]{background:var(--encre);color:#fff}
+.choix button:disabled{opacity:.4;cursor:default;background:none}
+#photo{width:100%;margin-top:8px;border:1px solid var(--trait);border-radius:12px;font-weight:600}
+#photo:hover{background:var(--givre)}
+#photo[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:#fff}
+#bilan{border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:16px 0}
+#limite{margin:0;font-size:34px;line-height:1.05;font-weight:700}
+#phrase{margin:4px 0 0;color:var(--doux)}
+#barres{margin-top:14px;display:grid;gap:9px}
+#barres div{display:grid;grid-template-columns:62px minmax(0,1fr) 52px;gap:8px;align-items:center}
+#barres i{display:block;height:14px;background:var(--givre);border-radius:4px;position:relative}
+#barres i b{position:absolute;inset:0 auto 0 0;background:var(--bleu);border-radius:4px;transition:width .4s}
+#barres i u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--encre)}
+#barres span:last-child{text-align:right;font-weight:700}
+#repere{margin:8px 0 0;font-size:14px;color:var(--doux)}
+#vues{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#vues button{border:1px solid var(--trait);border-radius:10px;font-weight:600;line-height:1.15}
+#vues button:hover{background:var(--givre)}
+#vues button[aria-pressed=true]{border-color:var(--encre);box-shadow:inset 0 0 0 1px var(--encre)}
+details{font-size:15px;color:var(--doux)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--encre)}
+summary::before{content:"+";width:20px;font-weight:700}details[open] summary::before{content:"–"}
+details p{margin:0 0 10px}details strong{color:var(--encre)}
+#scene{position:relative;height:100%;background:linear-gradient(#6ea5df,#e4eef6 50%,#eef2f5)}
+#carte{position:absolute;inset:0}
+#etat{position:absolute;left:16px;top:16px;background:var(--fond);border-radius:10px;padding:8px 14px;font-weight:700;font-size:18px;box-shadow:0 2px 12px rgba(10,30,55,.2);pointer-events:none}
+#nav{position:absolute;right:16px;bottom:16px;display:grid;gap:8px;justify-items:end}
+#pave{display:grid;grid-template-columns:repeat(3,46px);background:var(--fond);border-radius:12px;padding:4px;box-shadow:0 2px 12px rgba(10,30,55,.25)}
+#pave button{width:46px;height:44px;padding:0;border-radius:9px;display:grid;place-items:center}
+#pave button:hover{background:var(--givre)}
+#pave svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#mode{background:var(--fond);box-shadow:0 2px 12px rgba(10,30,55,.25)}
+#mode button{padding:0 14px}
+#attente{position:absolute;left:16px;top:66px;background:var(--fond);padding:9px 16px;border-radius:10px;box-shadow:0 2px 12px rgba(10,30,55,.2);font-weight:600}
+.sommet{color:#fff;font-size:14px;line-height:1.15;font-weight:600;text-align:center;text-shadow:0 0 5px #08192d,0 0 2px #08192d;pointer-events:none}
+.sommet::after{content:"";display:block;width:2px;height:14px;background:#fff;margin:3px auto 0}
+.sommet span{display:block;font-weight:500;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+body{display:block;overflow:auto;height:auto}html{height:auto}
+#scene{height:56vh;height:56svh;position:sticky;top:0;z-index:1}
+#panneau{height:auto;overflow:visible;border:0;padding:18px 16px 32px}
+h1{font-size:28px}#etat{left:10px;top:10px;font-size:16px}#nav{right:10px;bottom:10px}
+#attente{top:56px;left:10px}
+}
+</style>
+</head>
+<body>
+<main id="scene">
+  <div id="carte" aria-label="Carte 3D d'Isola 2000 en hiver"></div>
+  <div id="etat" role="status">1986-2005</div>
+  <div id="attente">Chargement…</div>
+  <div id="nav">
+    <div id="pave" role="group" aria-label="Déplacer la caméra">
+      <button data-n="gauche" title="Tourner à gauche" aria-label="Tourner à gauche"><svg viewBox="0 0 24 24"><path d="M4 9h10a5 5 0 0 1 0 10H9M8 5 4 9l4 4"/></svg></button>
+      <button data-n="haut" title="Regarder plus à l'horizon" aria-label="Regarder plus à l'horizon"><svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button>
+      <button data-n="droite" title="Tourner à droite" aria-label="Tourner à droite"><svg viewBox="0 0 24 24"><path d="M20 9H10a5 5 0 0 0 0 10h5M16 5l4 4-4 4"/></svg></button>
+      <button data-n="moins" title="S'éloigner" aria-label="S'éloigner"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button data-n="bas" title="Regarder plus d'en haut" aria-label="Regarder plus d'en haut"><svg viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button>
+      <button data-n="plus" title="S'approcher" aria-label="S'approcher"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div id="mode" class="choix" role="group" aria-label="Effet du glissement">
+      <button id="glisser" aria-pressed="true">Déplacer</button>
+      <button id="tourner" aria-pressed="false">Tourner</button>
+    </div>
+  </div>
+</main>
+<aside id="panneau">
+  <h1>Isola 2000 en hiver</h1>
+  <section>
+    <h2>Période</h2>
+    <div id="periodes" class="choix" role="group" aria-label="Période"><button data-p="hist">1986-2005</button><button data-p="2050">2050</button><button data-p="2100">2100</button></div>
+    <button id="photo" data-p="photo">Vraie neige du 26 janvier 2021</button>
+  </section>
+  <section>
+    <h2>Émissions de gaz à effet de serre</h2>
+    <div id="scenarios" class="choix" role="group" aria-label="Scénario"><button data-s="m">Modérées</button><button data-s="f">Fortes</button></div>
+  </section>
+  <section id="bilan">
+    <p id="limite"></p>
+    <p id="phrase"></p>
+    <div id="barres"></div>
+    <p id="repere">Jours par an avec au moins 30 cm de neige. Trait noir : 1986-2005.</p>
+  </section>
+  <section>
+    <h2>Aller voir</h2>
+    <div id="vues" role="group" aria-label="Points de vue"></div>
+  </section>
+  <details>
+    <summary>D'où viennent les images et les chiffres</summary>
+    <p><strong>Neige des périodes.</strong> La carte montre la neige durable : au moins 100 jours par an avec 30 cm. C'est une illustration calculée à partir des durées Copernicus (C3S) des Alpes-Maritimes, par tranche de 100 m, lissées pour croître avec l'altitude. Elle ne prédit pas la neige piste par piste.</p>
+    <p><strong>2050 et 2100</strong> sont des moyennes de 2041-2060 et 2081-2100, scénarios RCP4.5 (modérées) et RCP8.5 (fortes). Au-dessus de 2&nbsp;500&nbsp;m, il n'y a pas de données : la valeur de 2&nbsp;500&nbsp;m est gardée.</p>
+    <p><strong>Versants.</strong> La limite descend au nord et monte au sud, selon l'écart mesuré par Sentinel-2 autour d'Isola 2000. Le bord en taches est dessiné.</p>
+    <p><strong>Images.</strong> Neige : Sentinel-2 du 26 janvier 2021. Sol : Sentinel-2 du 26 septembre 2023. Sous 10 m, le détail est reconstruit avec le relief et les photos aériennes.</p>
+    <p><strong>Crédits.</strong> Contient des données Copernicus Sentinel et Copernicus Climate Change Service modifiées. BD ORTHO et SPOT © IGN, Airbus. Relief © Mapterhorn. Moteur MapLibre.</p>
+  </details>
+</aside>
+<script type="module" src="js/hiver.js"></script>
+</body>
+</html>
