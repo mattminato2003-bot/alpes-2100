@@ -1,0 +1,99 @@
+/* Alpes 2100 v6.5 : téléphone et petite tablette (chargée seulement jusqu'à 900 px de large ; l'affichage sur
+   ordinateur ne dépend pas de cette feuille). Même style que la v6 : verre fumé, bleu clair, Inter. */
+:root{--rail:0px;--tab:54px;--time:112px;--bar:54px;--top:58px;--bot:calc(var(--tab) + var(--time) + 8px)}
+body[data-space=carte]{--top:110px}
+body[data-space=recit]{--bot:calc(var(--tab) + 52vh + 8px)}
+
+/* barre du haut : titre, recherche, assistant */
+.top{top:8px;left:8px;right:8px;gap:8px;align-items:center}
+.brand{padding:9px 12px}.brand b{white-space:nowrap}.brand span{display:none}
+#app .search{display:block;position:static;flex:1;width:auto;min-width:0;margin:0}
+.search input{min-width:0}.search ul{position:fixed;top:54px;left:8px;right:8px}
+body[data-space=accueil] #app .search{display:none}
+.askbtn{margin-left:auto}
+
+/* onglets en bas de l'écran */
+.spaces{position:fixed;left:0;right:0;bottom:0;z-index:50;height:var(--tab);gap:0;padding:4px 4px env(safe-area-inset-bottom);border-radius:0;border-width:.5px 0 0;background:rgba(20,24,30,.9)}
+.spaces a{flex:1 1 0;justify-content:center;padding:4px 1px!important;font-size:12px!important;min-height:44px}
+.spaces .lg{display:none}
+
+/* outils : une rangée sous la barre du haut, seulement sur la carte */
+#app .rail{left:8px;right:8px;top:56px;bottom:auto;transform:none;flex-direction:row;justify-content:space-between;gap:2px;padding:3px}
+#app .rail button{flex:1;width:auto;height:42px;grid-template-rows:auto auto;gap:1px;align-content:center}
+#app .rail button svg{width:18px;height:18px}
+#app .rail button span{display:block;position:static;transform:none;opacity:1;border:0;padding:0;background:none;color:inherit;font-size:10.5px;line-height:1.1}
+#app .rail i{display:none}
+body:not([data-space=carte]) #app .rail{display:none}
+
+/* accueil */
+.hero{left:8px!important;right:8px;width:auto!important;bottom:calc(var(--tab) + 10px)!important;padding:14px 14px 14px!important;max-height:calc(100% - 130px);overflow:auto}
+.hero .kick{display:none}.hero h1{font-size:23px!important;white-space:normal!important}
+.hero .sub{display:none}
+.hero .kpis{display:flex!important;flex-direction:column;gap:6px;margin-top:10px}
+.hero .kpis .k{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:8px 10px!important}
+.hero .kpis .k .t:first-child{font-size:12.5px!important}.hero .kpis .k .n{font-size:18px!important;white-space:nowrap}
+.hero .kpis .k .n+.t{display:none}
+.hero .note{display:block!important;font-size:11.5px}
+.hero .row{display:flex;flex-wrap:wrap;gap:7px}.hero .row .btn{flex:1 1 auto;min-height:42px}
+body.intro .compass,body.intro .scalebar{display:none}
+
+/* frise */
+.time{left:0!important;right:0!important;bottom:var(--tab)!important;height:var(--time)!important;border-radius:0;border-width:.5px 0 0;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"p t t t" "m m v r";gap:4px 12px;padding:6px 12px 8px;align-content:center;background:rgba(20,24,30,.86)}
+.play{grid-area:p;width:42px;height:42px}
+.tleft{grid-area:m}.tleft select{display:none!important}.time .lg{display:none}.tleft .seg button{min-height:32px;padding:3px 10px}
+.tl{grid-area:t;height:60px!important}.tl .zl,.tl .brk,.tl .tcap{display:none!important}
+.tright{grid-area:r;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.time .tscn{display:flex!important;flex:1!important}.time .tscn button{flex:1;min-height:32px;font-size:12.5px}
+body[data-frise=climat] .tright{grid-column:3/-1}.tscn button::first-letter{text-transform:uppercase}
+.tval{grid-area:v;min-width:0!important;text-align:left}.tval b{font-size:14px!important;white-space:nowrap}.tval span{display:none}
+body[data-frise=climat] .tval{display:none}body[data-frise=saisons] .time .tscn{display:none!important}
+body[data-space=recit] .time,body[data-space=accueil] .time{display:none}
+
+/* commandes et légende de la carte */
+.compass{right:8px!important;top:calc(var(--top) + 6px)!important}
+.compass button{width:42px;height:42px}
+.compass button:not(#cN):not(#cHome){display:none}
+.scalebar{left:52px!important;right:auto!important;bottom:calc(var(--bot) + 6px)!important}
+.maplibregl-ctrl-bottom-left{left:0!important;bottom:calc(var(--bot) - 6px)!important}
+.legend,body[data-mode=comparer] .legend{display:block;left:8px!important;right:8px!important;width:auto;bottom:calc(var(--bot) + 4px)!important;max-height:42vh!important;overflow-y:auto;z-index:15}
+.legend[hidden],body.intro .legend,body[data-space=recit] .legend{display:none!important}
+
+/* panneaux : feuilles qui montent du bas */
+.side.l,.side.r,.side{left:0!important;right:0!important;width:auto!important;top:auto!important;bottom:var(--tab)!important;height:62vh;max-height:none!important;border-radius:16px 16px 0 0;z-index:46}
+.side:not([hidden]){display:flex}
+.side .modes{display:flex!important;margin:0 0 12px}.side .modes button{flex:1}
+.ask{left:0!important;right:0!important;width:auto!important;top:auto!important;bottom:var(--tab)!important;height:72vh!important;border-radius:16px 16px 0 0;z-index:47}
+body.asking .legend,body.asking .compass{right:8px!important}body.asking .time,body.asking .donnees,body.asking #methode,body.asking #immersion{right:0!important}
+.pick{left:8px;right:8px;width:auto;transform:none;bottom:calc(var(--bot) + 4px)}
+.cut{left:0!important;right:0!important;bottom:calc(var(--bot) - 8px)!important;border-radius:0;z-index:16}
+.toast{top:calc(var(--top) + 6px);width:max-content;max-width:calc(100% - 24px)}
+
+/* comparateur */
+body[data-mode=comparer]{--bot:calc(38vh + var(--tab))}
+body[data-mode=comparer] .cmpctl{left:0;right:0!important;bottom:var(--tab)!important;width:auto!important;height:38vh;max-height:none;border-radius:0;border-width:.5px 0 0;padding:10px 12px;z-index:20}
+.cmpctl>*{flex:none}
+.cmpctl .presets{flex-wrap:nowrap!important;overflow-x:auto;margin-right:34px;padding-right:0;scrollbar-width:none}.cmpctl .presets button{flex:0 0 190px;font-size:13px;min-height:42px}
+.cmpctl .cx{z-index:1}.cmpctl .cgrid{grid-template-columns:1fr}
+.cmp-lab{top:calc(var(--top) + 6px);max-width:44%;font-size:12px}.cmp-lab.l{left:8px}.cmp-lab.r{right:8px!important}
+body[data-mode=comparer] .compass,body[data-mode=comparer] .time{display:none}
+
+/* récit */
+body:not(.sout) .story{left:0;right:0;width:auto;top:auto;bottom:var(--tab);height:52vh;padding:0;background:rgba(20,24,30,.9)}
+body:not(.sout) .chap{margin:0;min-height:52vh;border:0;border-radius:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1;padding:18px 16px 26px}
+.chap h2{font-size:23px}.chap p{font-size:15px}
+body:not(.sout) .storynav{display:flex;left:0;right:0;top:auto;bottom:calc(var(--tab) + 52vh + 8px);transform:none;flex-direction:row;justify-content:center;gap:8px}
+.storynav button{width:34px;height:34px;font-size:13px}.storynav .sout{display:none}
+
+/* données, méthode, immersion */
+.labo{left:0;right:0;top:58px;bottom:var(--tab);border-radius:0;border-width:.5px 0 0}
+.labo-in{position:static}
+#app .labo>.lh{flex-wrap:wrap;gap:4px 10px}.labo>.lh h2{flex:1;font-size:18px}
+#app .labo .tabs{order:3;flex:1 0 100%;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#app .labo .tabs button{flex:none;white-space:nowrap;min-height:38px}
+.labo .lctx{display:none}
+.doc .cols,dl.glo,.dcards{grid-template-columns:minmax(0,1fr)!important}
+.dcard header{flex-wrap:wrap}
+.btn.sm,.seg button{min-height:38px}
+/* ajustements fins */
+.askbtn{order:3}.tl .ticks span{font-size:10px!important;letter-spacing:-.02em}
+body[data-frise=saisons] .tval b{font-size:12.5px!important}
+body[data-space=recit] .scalebar{display:none}

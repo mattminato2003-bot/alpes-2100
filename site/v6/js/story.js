@@ -82,7 +82,7 @@ window.ST = (function () {
     document.querySelectorAll('#storyNav button').forEach((b, j) => b.classList.toggle('on', j === i));
     U.stop(); U.view.auto = false;
     A.set({ ...ch.set }, 'story');
-    U.view.flyTo(ch.cam, 2600, () => { if (ch.play) U.play(); }, i === 0 ? 0 : .08);
+    U.view.flyTo(ch.cam, 2600, () => { if (ch.play && cur === i) U.play(); /* sauf si l'on est déjà passé à une autre étape */ }, i === 0 ? 0 : .08);
     if (ch.fig && !figs[i]) { figs[i] = 1; setTimeout(() => figures(ch.fig), 60); }
   }
   ST.init = () => { build(); };

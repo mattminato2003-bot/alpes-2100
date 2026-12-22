@@ -29,11 +29,12 @@ window.A = (function () {
   // partagées avec la racine du site, les fonds propres à la v4 (Sentinel-2 continu, contours) sont dans /v4/.
   const here = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, ''), base = new URL('../', here).href;
   A.base = base; A.here = here; A.v4 = base + 'v4/'; // fonds d'image et bibliothèque partagés avec la v4 (lecture seule)
-  async function getJSON(p) { const r = await fetch(base + p); if (!r.ok) throw new Error(p + ' : ' + r.status); return r.json(); }
+  async function getJSON(p) { const r = await fetch(new URL(p, base)); if (!r.ok) throw new Error(p + ' : ' + r.status); return r.json(); }
   A.load = async function (prog) {
     const files = ['data/climat.json', 'data/indicateurs.json', 'data/surfaces.json', 'data/raster/meta.json',
       'data/geo/departements.json', 'data/geo/departements_voisins.json', 'data/geo/frontieres.json', 'data/geo/rivieres.json',
       'data/geo/lacs.json', 'data/geo/villes.json', 'data/geo/sommets.json', 'data/geo/stations.json'];
+    const expo = getJSON('data/exposition.json').catch(() => null);
     let done = 0; const res = await Promise.all(files.map(f => getJSON(f).then(v => { prog(++done / (files.length + 1), f); return v; })));
     [A.C, A.I, A.SU, A.RM] = res; A.G = {};
     ['deps', 'voisins', 'frontieres', 'rivieres', 'lacs', 'villes', 'sommets', 'stations'].forEach((k, i) => A.G[k] = res[4 + i]);
@@ -56,7 +57,7 @@ window.A = (function () {
     A.C.meta.variables.neige.unite = "mm d'eau (kg m⁻²)";
     A.C.meta.variables.neige.definition = "Cumul des chutes de neige de novembre à avril, en masse par surface : 1 kg m⁻² = 1 mm d'eau (unité donnée par la fiche du jeu sur le Climate Data Store). Ce n'est pas une hauteur de neige au sol.";
     // exposition des versants (Sentinel-2 2018-2025, scripts 12-13) : facultatif, la carte fonctionne sans
-    A.EXPO = await getJSON('data/exposition.json').catch(() => null);
+    A.EXPO = await expo;
     // l'atlas garde ses six secteurs départementaux ; les secteurs ajoutés pour l'immersion (Avoriaz) ne changent pas ses moyennes
     if (A.EXPO) { const six = ['chamonix', 'valthorens', 'alpedhuez', 'serrechevalier', 'praloup', 'isola']; A.EXPO.secteurs = Object.fromEntries(six.filter(k => A.EXPO.secteurs[k]).map(k => [k, A.EXPO.secteurs[k]])); }
     A.W = A.RM.width; A.H = A.RM.height; prog(1, 'ok');
@@ -92,12 +93,7 @@ window.A = (function () {
   A.expoOn = st => !!(A.EXPO && st.layers && st.layers.expo && st.var === 'jours');
   // décalage (m) pour un azimut de descente (degrés, 0 = nord) et une pente (degrés) ; raccord linéaire entre secteurs,
   // effet nul sur les replats (< 5°), plein au-delà de 15° (classes observées : pente ≥ 10°)
-  A.expoShift = (code, az, pente) => {
-    const s = A.expoSec(code); if (!s || !(pente > 5)) return 0;
-    const t = ((az % 360) + 360) % 360 / 45, i = Math.floor(t) % 8, j = (i + 1) % 8, f = t - Math.floor(t), D = s.decalage_retenu;
-    const v = (D[A.EXPO_DIR[i]] ?? 0) * (1 - f) + (D[A.EXPO_DIR[j]] ?? 0) * f, w = Math.min(1, (pente - 5) / 10);
-    return v * w * w * (3 - 2 * w);
-  };
+  A.expoShift = (code, az, pente) => { const s = A.expoSec(code); return s ? CLIM.shift(A.EXPO_DIR.map(k => s.decalage_retenu[k] ?? 0), az, pente) : 0; };
   // jours de neige estimés pour un versant nord / sud à l'altitude alt (profil du département décalé)
   A.expoNS = (code, vals, alt) => { const s = A.expoSec(code), alts = A.byCode[code].alts; if (!s) return null; const i = alts.indexOf(alt); if (i < 0) return null;
     const f = dz => A.profShift(alts, vals, dz)[i]; return { n: f(s.decalage_retenu.N), s: f(s.decalage_retenu.S), dN: s.decalage_retenu.N, dS: s.decalage_retenu.S, sec: s }; };
@@ -135,13 +131,14 @@ window.A = (function () {
   // du sable (peu) au bleu nuit (beaucoup), luminosité décroissante et monotone, lisible en daltonisme (type « YlGnBu »)
   const SEQ_J = ['#e9d8a6', '#c9d48f', '#8fc18a', '#4fa58f', '#2b8597', '#2a6497', '#2d4489', '#2a2a6b'];
   const SEQ_N = ['#efe1c4', '#d6c9de', '#b3b2da', '#8f98cf', '#6d7cc0', '#5260aa', '#3e468e', '#2c2f6c'];
-  const DIV_T = ['#2c5f8f', '#5f93bf', '#a7c6dd', '#eef0ee', '#f6c99b', '#ec8f53', '#c8461f', '#8a2412'];
-  const DIV_L = ['#7a2410', '#b8461f', '#e08a4e', '#f3c99c', '#f2efe8', '#a9cbe0', '#5f93bf', '#2c5f8f'];
+  // v6.5 : nombre impair de couleurs, pour que le neutre tombe exactement sur zéro (il était décalé d'environ 11 jours)
+  const DIV_T = ['#2c5f8f', '#5f93bf', '#a7c6dd', '#cfdfe8', '#eef0ee', '#f6c99b', '#ec8f53', '#c8461f', '#8a2412'];
+  const DIV_L = ['#7a2410', '#b8461f', '#e08a4e', '#f3c99c', '#f2efe8', '#cfdfe8', '#a9cbe0', '#5f93bf', '#2c5f8f'];
   A.scale = (v = A.S.var, rep = A.S.rep) => {
     if (rep === 'abs') {
       if (v === 'jours') return { d: [0, 250], c: SEQ_J, t: 'Jours par an avec au moins 30 cm de neige au sol', u: 'j' };
       if (v === 'neige') return { d: [0, 1400], c: SEQ_N, t: "Neige tombée de novembre à avril (mm d'eau)", u: 'mm' };
-      return { d: [-10, 8], c: DIV_T, t: 'Température moyenne nov.-avril', u: '°C', mid: 0 };
+      return { d: [-10, 10], c: DIV_T, t: 'Température moyenne nov.-avril', u: '°C', mid: 0 };
     }
     if (rep === 'delta') {
       if (v === 'jours') return { d: [-80, 80], c: DIV_L, t: 'Jours de neige au sol gagnés ou perdus', u: 'j', mid: 0 };

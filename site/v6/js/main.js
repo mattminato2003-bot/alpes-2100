@@ -12,9 +12,10 @@
   let view;
   try { view = new M.View($('map')); } catch (e) { msg.textContent = 'La carte 3D demande WebGL, qui n\'est pas disponible ou est désactivé dans ce navigateur. Activez l\'accélération matérielle ou essayez un autre navigateur récent.'; console.warn(e); return; }
   U.view = view; window.VIEW = view;
-  const home = { x: 600, y: 860, d: 1180, yaw: -0.18, tilt: 0.66 };
+  // téléphone tenu droit : plus de recul, pour que les six départements tiennent dans la largeur
+  const home = innerWidth <= 900 && innerWidth / innerHeight < .8 ? { x: 610, y: 850, d: 1900, yaw: -0.12, tilt: 0.5 } : { x: 600, y: 860, d: 1180, yaw: -0.18, tilt: 0.66 };
   // accueil : vue rasante sur les Alpes du Nord, du Vercors au Mont-Blanc, avec le ciel en haut de l'écran
-  const intro = () => { const c = M.toPx(6.55, 45.32); return { x: c[0], y: c[1], d: 760, yaw: 0.42, tilt: 0.49 }; };
+  const intro = () => { if (innerWidth <= 900 && innerWidth / innerHeight < .8) return { ...home, y: 1130, yaw: .2 }; const c = M.toPx(6.55, 45.32); return { x: c[0], y: c[1], d: 760, yaw: 0.42, tilt: 0.49 }; };
   view.cam = { x: 640, y: 980, d: 1900, yaw: -0.55, tilt: 0.95 };
   U.buildMarkers(view);
   view.onFrame = () => { U.placeMarkers(view); scaleBar(); };
@@ -397,6 +398,7 @@
   /* ---------- lancement ---------- */
   document.body.dataset.mode = 'explorer';
   try { S.expert = localStorage.getItem('alpes2100.expert') === '1'; } catch (e) { }
+  if (innerWidth <= 900) $('legend').hidden = true; // téléphone : la légende s'ouvre à la demande
   U.buildTimeline(); U.buildSearch(); L.init(); D.init(); ST.init(); Q.init();
   syncControls(); U.legend(); U.info(); heroKpis(); railUI(); expertUI();
   view.overlay(S); M.compose(S, view);

@@ -231,7 +231,9 @@ window.U = (function () {
      des simulations. Les deux familles ne sont pas reliées : sources et références différentes. Au-dessus de chaque
      période, la valeur au lieu choisi (département et tranche), axe partant de zéro : aucune amplification.
      « Saisons » : chaque saison de la réanalyse en barre d'écart à 1961-1991, et la moyenne des 10 dernières saisons. */
-  const CPOS = [8, 24, 50, 66, 82, 96];
+  // positions (en %) des six périodes ; sur téléphone, réparties pour que les dates ne se touchent pas
+  const TEL = () => innerWidth <= 900 && $('tl').clientWidth < 480;
+  let CPOS = [8, 24, 50, 66, 82, 96];
   U.fmode = () => A.isSeason(S.ti) ? 'saisons' : 'climat';
   const spos = ti => 2 + ti / (A.NY - 1) * 96;
   const pos = ti => U.fmode() === 'saisons' ? spos(ti) : CPOS[A.FRISE().indexOf(ti)];
@@ -255,6 +257,7 @@ window.U = (function () {
     $('tLisse').onchange = e => A.set({ lisse: e.target.checked }, 'time');
   };
   function drawClimat() {
+    CPOS = TEL() ? [9, 28, 48, 66, 81, 95] : [8, 24, 50, 66, 82, 96];
     const i = A.ai(S.dep, S.alt), V = A.VARS[S.var], L = A.FRISE(), vals = L.map(t => i < 0 ? null : climVal(t, i));
     const ok = vals.filter(x => x != null), zero = S.var !== 'temp';
     let lo = Math.min(...ok), hi = Math.max(...ok); if (zero) lo = Math.min(0, lo); else { lo = Math.floor(lo - 1); hi = Math.ceil(hi + 1); }
@@ -281,7 +284,7 @@ window.U = (function () {
     an.forEach((v, k) => { if (v == null) return; const x = spos(k) - w * .42, c = A.col({ ...sc, d: [-M0, M0] }, S.var === 'temp' ? v : v); g += `<rect x="${x.toFixed(2)}" width="${(w * .84).toFixed(2)}" y="${Math.min(22, Y(v)).toFixed(2)}" height="${Math.abs(Y(v) - 22).toFixed(2)}" fill="${c}" opacity="${S.lisse ? .55 : .95}"/>`; });
     const pts = rl.map((v, k) => v == null ? null : [spos(k), Y(v - ref)]);
     g += `<path d="${C.pathOf(pts)}" class="rl ${S.lisse ? 'on' : ''}" vector-effect="non-scaling-stroke"/></svg>`;
-    const tick = [1961, 1970, 1980, 1990, 2000, 2010, 2014].map(y => `<span style="left:${spos(y - A.YEARS[0])}%">${y === 2014 ? '2014-15' : y}</span>`).join('');
+    const tick = (TEL() ? [1961, 1975, 1990, 2005] : [1961, 1970, 1980, 1990, 2000, 2010, 2014]).map(y => `<span style="left:${spos(y - A.YEARS[0])}%">${y === 2014 ? '2014-15' : y}</span>`).join('');
     $('tl').querySelector('.tin').innerHTML = `${g}<div class="ticks">${tick}</div>`;
     $('tCap').textContent = `Écart de chaque saison à 1961-1991, ${V.court.toLowerCase()} à ${A.nf(S.alt)} m, ${A.byCode[S.dep].nom} (±${A.nf(M0, V.d)} ${V.u}) · trait : moyenne des 10 dernières saisons`;
   }

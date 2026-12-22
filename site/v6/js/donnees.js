@@ -157,7 +157,7 @@ window.D = (function () {
     map: ctx => ({ var: ctx.v, rep: 'delta', ti: A.NY + 3 }), cmp: 1, ask: () => `Quelle différence entre les deux scénarios ${dans(lieu)} ?` });
 
   // ---------- altitude ----------
-  card({ id: 'a1', leg: () => [[COL.ref, '1986-2005'], [COL['RCP4.5'], 'émissions modérées (RCP4.5)'], [COL['RCP8.5'], 'fortes émissions (RCP8.5)']], rub: 'alt', titre: () => 'Selon l\'altitude : aujourd\'hui et demain', v: 'jours', tags: ['projection', 'climatologie'], h: 300, varSel: true,
+  card({ id: 'a1', leg: () => [[COL.ref, '1986-2005'], [COL['RCP4.5'], 'émissions modérées (RCP4.5)'], [COL['RCP8.5'], 'fortes émissions (RCP8.5)']], rub: 'alt', titre: () => 'Selon l\'altitude : 1986-2005 et 2081-2100', v: 'jours', tags: ['projection', 'climatologie'], h: 300, varSel: true,
     draw(el, ctx) {
       const P = place(lieu), v = ctx.v, alts = altsOf(lieu), k = 'RCP8.5|2081-2100', k4 = 'RCP4.5|2081-2100', get = kk => alts.map(a => E.pv(P, v, kk, a));
       const h0 = get(HK), f8 = get(k), f4 = get(k4);

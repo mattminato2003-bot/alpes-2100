@@ -13,9 +13,9 @@
    yaw (cap, radians), tilt (hauteur angulaire au-dessus de l'horizon, radians). */
 window.M = (function () {
   const A = window.A, M = {};
-  let W, H, TJ, BASE, have = { t: {}, i: {}, d: {} };
+  let W, H, TJ, BASE;
   M.EXAG = 1.2;
-  const TS = 512, EMPTY_LINE = 0;
+  const TS = 512;
 
   /* ---------- coordonnées (grille indicative 1200 x 1621 conservée pour la caméra, les marqueurs et la coupe) ---------- */
   const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 6378137];
@@ -26,89 +26,32 @@ window.M = (function () {
   const tileX = (lon, z) => (lon + 180) / 360 * 2 ** z;
   const tileY = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
 
-  /* ---------- accès aux tuiles livrées avec l'atlas ---------- */
-  const lru = (max) => { const m = new Map(); return { get(k) { const v = m.get(k); if (v !== undefined) { m.delete(k); m.set(k, v); } return v; }, set(k, v) { m.set(k, v); while (m.size > max) m.delete(m.keys().next().value); }, has: k => m.has(k) }; };
-  const files = lru(9), decoded = lru(90), idxCache = lru(160);
-  const EXT = { t: 'webp', i: 'webp', d: 'png' }, LAYER = { t: 0, i: 1, d: 2 };
-  M.bytes = 0;
-  // tuiles : zooms 6-7 un fichier par tuile ; zooms 8-11 mosaïques de 4 x 4 tuiles (tiles/{couche}/{z}/{X}_{Y}.{ext}).
-  // getTile rend une ImageBitmap neuve (512 px) que l'appelant possède, ou null.
-  function getTile(layer, z, x, y) {
-    const R = TJ.range[z]; if (!R || x < R[0] || x > R[1] || y < R[2] || y > R[3]) return Promise.resolve(null);
-    const hv = have[layer][z]; if (!hv || !hv.has((x - R[0]) + (y - R[2]) * (R[1] - R[0] + 1))) return Promise.resolve(null);
-    const G = z >= TJ.groupFrom ? TJ.group : 1, X = Math.floor(x / G), Y = Math.floor(y / G);
-    const url = G > 1 ? `${BASE}tiles/${layer}/${z}/${X}_${Y}.${EXT[layer]}` : `${BASE}tiles/${layer}/${z}/${x}/${y}.${EXT[layer]}`;
-    let p = files.get(url);
-    if (!p) {
-      p = fetch(url).then(r => r.ok ? r.blob() : null).then(b => { if (!b) return null; M.bytes += b.size; return createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }).catch(() => null);
-      files.set(url, p);
+  /* ---------- drapé climatique calculé dans des workers (js/clim-worker.js, règles dans js/clim.js) ----------
+     Une même tuile parente (zoom 11) va toujours au même worker : il garde son relief décodé. Chaque relief décodé est
+     copié à la page, qui s'en sert pour lire l'altitude sous le curseur et tracer la coupe. */
+  const K = window.CLIM, slopeAt = K.slopeAt, mpp = K.mpp, decoded = K.lru(70);
+  M.slopeAt = slopeAt; M.bytes = 0;
+  let pool = [], jid = 0; const jobs = new Map(), kept = new Set();
+  function startPool() {
+    const EX = [null, ...A.DEPS.map(d => { const x = A.expoSec(d.code); return x ? A.EXPO_DIR.map(k => x.decalage_retenu[k] ?? 0) : null; })];
+    for (let i = 0; i < Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)); i++) {
+      const w = new Worker('js/clim-worker.js?v=6.5'); w.postMessage({ k: 'init', base: BASE, TJ, EX });
+      w.onmessage = e => { const m = e.data;
+        if (m.k === 'octets') { M.bytes += m.n; return; }
+        if (m.k === 'relief') { decoded.set(m.id, { z: m.z, x: m.x, y: m.y, H: m.H, D: m.D }); kept.add(m.id); if (kept.size > 90) for (const k of kept) if (!decoded.has(k)) { kept.delete(k); pool.forEach(o => o.postMessage({ k: 'renvoi', id: k })); } return; }
+        const j = jobs.get(m.id); if (!j) return; jobs.delete(m.id); m.err ? j.rej(new Error(m.err)) : j.res(m); };
+      w.onerror = e => console.warn('calcul du drapé :', e.message);
+      pool.push(w);
     }
-    return p.then(bm => bm ? createImageBitmap(bm, (x - X * G) * TS, (y - Y * G) * TS, TS, TS, { premultiplyAlpha: 'none' }) : null);
   }
-  async function pixels(bmp) {
-    const c = new OffscreenCanvas(bmp.width, bmp.height), x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(bmp, 0, 0); bmp.close(); return x.getImageData(0, 0, c.width, c.height).data;
-  }
-  // relief et départements décodés (altitude en m, code département) pour une tuile native (z <= 11)
-  function decode(z, x, y) {
-    const k = z + '/' + x + '/' + y; let p = decoded.get(k); if (p) return p;
-    p = (async () => {
-      const [tb, db] = await Promise.all([getTile('t', z, x, y), getTile('d', z, x, y)]);
-      if (!tb) return null;
-      const t = await pixels(tb), d = db ? await pixels(db) : null, n = TS * TS, Ht = new Float32Array(n), D = new Uint8Array(n);
-      for (let i = 0, j = 0; i < n; i++, j += 4) { Ht[i] = t[j] * 256 + t[j + 1] + t[j + 2] / 256 - 32768; D[i] = d ? d[j] : 0; }
-      return { z, x, y, H: Ht, D };
-    })();
-    p.then(o => { p.__v = o; }, () => {}); decoded.set(k, p); return p;
-  }
-  // indice (département x 64 + tranche) par pixel pour une tuile de n'importe quel zoom ; au-delà du zoom 11,
-  // l'altitude est interpolée de façon bilinéaire dans la tuile z11 parente (les limites de tranches suivent le relief).
-  const code = (d, h) => d >= 1 && d <= 6 ? d * 64 + Math.max(0, Math.min(63, Math.round(h / 100))) : d === 7 ? 7 * 64 : 0;
-  /* exposition des versants : pente et azimut de descente lus sur le relief GLO-30 de la tuile (différences centrées),
-     puis altitude « équivalente » = altitude + décalage observé par Sentinel-2 pour cette exposition (A.expoShift).
-     Calculé une fois par tuile décodée. */
-  const mpp = (z, y) => { const n = Math.PI - 2 * Math.PI * (y + .5) / 2 ** z; return 40075016.686 * Math.cos(Math.atan(Math.sinh(n))) / (2 ** z * TS); };
-  // pas de 2 pixels au zoom 11 (≈ 55 m de part et d'autre) : orientation du versant, pas du moindre ressaut
-  function slopeAt(T, i, px) {
-    const H = T.H, s = T.z >= 11 ? 2 : 1, x = i % TS, y = (i / TS) | 0, x0 = Math.max(0, x - s), x1 = Math.min(TS - 1, x + s), y0 = Math.max(0, y - s), y1 = Math.min(TS - 1, y + s);
-    const gx = (H[y * TS + x1] - H[y * TS + x0]) / (((x1 - x0) || 1) * px), gy = (H[y1 * TS + x] - H[y0 * TS + x]) / (((y1 - y0) || 1) * px); // gy : vers le sud
-    return { az: (Math.atan2(-gx, gy) * 180 / Math.PI + 360) % 360, pente: Math.atan(Math.hypot(gx, gy)) * 180 / Math.PI };
-  }
-  M.slopeAt = slopeAt;
-  function expoH(T) {
-    if (T.He) return T.He;
-    const n = TS * TS, He = new Float32Array(n), px = mpp(T.z, T.y), codes = A.DEPS.map(d => d.code);
-    for (let i = 0; i < n; i++) { const d = T.D[i]; He[i] = T.H[i]; if (d >= 1 && d <= 6) { const g = slopeAt(T, i, px); He[i] += A.expoShift(codes[d - 1], g.az, g.pente); } }
-    return (T.He = He);
-  }
-  function indexTile(z, x, y, expo) {
-    const k = z + '/' + x + '/' + y + (expo ? 'e' : ''); let p = idxCache.get(k); if (p) return p;
-    p = (async () => {
-      let zs = Math.min(z, TJ.maxzoom), dz = z - zs, sx = x >> dz, sy = y >> dz, T = await decode(zs, sx, sy);
-      if (!T && zs === TJ.maxzoom) { zs--; dz++; sx >>= 1; sy >>= 1; T = await decode(zs, sx, sy); } // hors zone d'étude : pas de z11
-      if (!T) return null;
-      const out = new Uint16Array(TS * TS), Hs = expo ? expoH(T) : T.H, D = T.D;
-      if (!dz) { for (let i = 0; i < out.length; i++) out[i] = code(D[i], Hs[i]); return out; }
-      const n = 1 << dz, s = 1 / n, ox = (x - (sx << dz)) * TS / n, oy = (y - (sy << dz)) * TS / n, L = TS - 1;
-      for (let py = 0, i = 0; py < TS; py++) {
-        let fy = oy + (py + .5) * s - .5; if (fy < 0) fy = 0; if (fy > L) fy = L;
-        const y0 = fy | 0, y1 = Math.min(L, y0 + 1), wy = fy - y0, ry = Math.min(L, Math.round(fy)) * TS;
-        for (let px = 0; px < TS; px++, i++) {
-          let fx = ox + (px + .5) * s - .5; if (fx < 0) fx = 0; if (fx > L) fx = L;
-          const x0 = fx | 0, x1 = Math.min(L, x0 + 1), wx = fx - x0;
-          const a = Hs[y0 * TS + x0], b = Hs[y0 * TS + x1], c = Hs[y1 * TS + x0], d = Hs[y1 * TS + x1];
-          out[i] = code(D[ry + Math.min(L, Math.round(fx))], (a + (b - a) * wx) * (1 - wy) + (c + (d - c) * wx) * wy);
-        }
-      }
-      return out;
-    })();
-    idxCache.set(k, p); return p;
-  }
+  const job = (o, x, y) => new Promise((res, rej) => { const id = ++jid; jobs.set(id, { res, rej }); pool[((x >> 2) + (y >> 2)) % pool.length].postMessage({ ...o, id }); });
+  const parentOf = (z, x, y) => { const d = Math.max(0, z - TJ.maxzoom); return [x >> d, y >> d]; };
+  const climTile = (v, z, x, y) => job({ k: 'tuile', v, z, x, y }, ...parentOf(z, x, y)).then(m => m.bm);
+  const relief = (z, x, y) => decoded.has(z + '/' + x + '/' + y) ? Promise.resolve(true) : job({ k: 'relief', z, x, y }, x, y).then(m => m.ok);
   // altitude et département en un point (tuiles déjà décodées, de la plus fine à la plus grossière)
   M.sample = (lon, lat) => {
     for (let z = TJ.maxzoom; z >= TJ.minzoom; z--) {
-      const fx = tileX(lon, z), fy = tileY(lat, z), x = Math.floor(fx), y = Math.floor(fy), p = decoded.get(z + '/' + x + '/' + y);
-      const T = p && p.__v; if (!T) continue;
+      const fx = tileX(lon, z), fy = tileY(lat, z), x = Math.floor(fx), y = Math.floor(fy), T = decoded.get(z + '/' + x + '/' + y); if (!T) continue;
       const u = Math.min(TS - 1.001, Math.max(0, (fx - x) * TS - .5)), v = Math.min(TS - 1.001, Math.max(0, (fy - y) * TS - .5)), x0 = u | 0, y0 = v | 0, wx = u - x0, wy = v - y0, Hs = T.H;
       const h = (Hs[y0 * TS + x0] * (1 - wx) + Hs[y0 * TS + x0 + 1] * wx) * (1 - wy) + (Hs[(y0 + 1) * TS + x0] * (1 - wx) + Hs[(y0 + 1) * TS + x0 + 1] * wx) * wy;
       const ii = Math.round(v) * TS + Math.round(u), r = T.D[ii], g = slopeAt(T, ii, mpp(z, y));
@@ -120,15 +63,12 @@ window.M = (function () {
   M.ensure = lls => {
     const need = new Map();
     lls.forEach(([lon, lat]) => { const z = TJ.maxzoom, x = Math.floor(tileX(lon, z)), y = Math.floor(tileY(lat, z)); need.set(z + '/' + x + '/' + y, [z, x, y]); });
-    const chain = (z, x, y) => decode(z, x, y).then(o => o || (z > TJ.minzoom ? chain(z - 1, x >> 1, y >> 1) : null));
+    const chain = (z, x, y) => relief(z, x, y).then(o => o || (z > TJ.minzoom ? chain(z - 1, x >> 1, y >> 1) : null));
     return Promise.all([...need.values()].map(([z, x, y]) => chain(z, x, y)));
   };
 
   /* ---------- palettes climatiques (une par version d'état) ---------- */
   const luts = new Map(); let ver = 0; M.pend = {}; M.done = {};
-  const LINE = (255 << 24) | (252 << 16) | (252 << 8) | 252, HALO = (150 << 24) | (20 << 16) | (14 << 8) | 10, REFL = (255 << 24) | (255 << 16) | (196 << 8) | 110;
-  // v6.1 : hachures blanches fines (1 px) doublées d'un liseré sombre, lisibles sur la neige comme sur la couleur
-  const HW = (205 << 24) | (255 << 16) | (255 << 8) | 255, HD = (120 << 24) | (26 << 16) | (18 << 8) | 12;
   // valeur affichée par une tranche, pour un état simple ou une carte de différence (B − A, même variable)
   M.cell = (st, code, i) => {
     if (st.diff) { const [a, b] = st.diff, va = A.raw(code, st.var, a.ti, i, a.scn, a.stat, a.lisse), vb = A.raw(code, st.var, b.ti, i, b.scn, b.stat, b.lisse); return va == null || vb == null ? null : vb - va; }
@@ -180,37 +120,11 @@ window.M = (function () {
   M.inUse = new Set();
   M.lutOf = v => luts.get(v); // lecture seule, pour les tests de cohérence
   M.compose = (st, view) => {
-    const v = ++ver; luts.set(v, buildLut(st));
-    for (const k of luts.keys()) { if (luts.size <= 48) break; if (!M.inUse.has(k)) luts.delete(k); }
+    const v = ++ver, P = buildLut(st); luts.set(v, P); pool.forEach(w => w.postMessage({ k: 'lut', v, P }));
+    for (const k of luts.keys()) { if (luts.size <= 48) break; if (!M.inUse.has(k)) { luts.delete(k); pool.forEach(w => w.postMessage({ k: 'oubli', v: k })); } }
     view.setClim(v, !!st.layers.data, st.op);
     return v;
   };
-  async function climTile(v, z, x, y) {
-    const P = luts.get(v), idx = await indexTile(z, x, y, P && P.expo);
-    const img = new ImageData(TS, TS);
-    if (idx && P) {
-      const u = new Uint32Array(img.data.buffer), lut = P.lut, ab = P.above;
-      for (let i = 0; i < idx.length; i++) u[i] = lut[idx[i]];
-      if (P.lost) { const lo = P.lost; for (let yy = 0; yy < TS; yy++) for (let xx = 0, i = yy * TS; xx < TS; xx++, i++) { const k = idx[i]; if (lo[k] === 2 && ab[k] === 1) { const m = (xx + yy) % 9; if (m === 0) u[i] = HW; else if (m === 1) u[i] = HD; } } }
-      if (P.iso) {
-        // isoligne du seuil : trait clair de 2 px bordé d'un liseré sombre, lisible sur la neige comme sur la forêt
-        const edges = t => { const L = new Uint8Array(TS * TS);
-          for (let yy = 0; yy < TS - 1; yy++) for (let xx = 0, i = yy * TS; xx < TS - 1; xx++, i++) {
-            const a = t[idx[i]]; if (!a) continue;
-            const r = t[idx[i + 1]], dn = t[idx[i + TS]];
-            if (r && r !== a) { L[i] = 1; L[i + 1] = 1; }
-            if (dn && dn !== a) { L[i] = 1; L[i + TS] = 1; }
-          } return L; };
-        const L = edges(ab), R = P.ref ? edges(P.ref) : null;
-        for (let yy = 1; yy < TS - 1; yy++) for (let xx = 1, i = yy * TS + 1; xx < TS - 1; xx++, i++) {
-          if (L[i]) { u[i] = LINE; continue; }
-          if (R && R[i]) { u[i] = REFL; continue; }
-          if (L[i - 1] | L[i + 1] | L[i - TS] | L[i + TS] | (R ? R[i - 1] | R[i + 1] | R[i - TS] | R[i + TS] : 0)) u[i] = HALO;
-        }
-      }
-    }
-    return createImageBitmap(img);
-  }
   /* ---------- orthophotos IGN et swisstopo, découpées sur le contour du pays ----------
      Hors de son pays, l'IGN renvoie du blanc ou une erreur, SWISSIMAGE du blanc ou une image étrangère : chaque tuile est
      masquée par le contour du pays (data/pays.json, script 09_v4_france.py). Une grille d'index repère les tuiles
@@ -295,17 +209,16 @@ window.M = (function () {
     });
   }
 
-  M._dbg = { getTile: (...a) => getTile(...a), decode: (...a) => decode(...a), indexTile: (...a) => indexTile(...a), climTile: (...a) => climTile(...a), luts, orthoTile: (...a) => orthoTile(...a) };
+  M._dbg = { climTile: (...a) => climTile(...a), relief, decoded, luts, orthoTile: (...a) => orthoTile(...a) };
   M.init = async function () {
     W = A.RM.width; H = A.RM.height; BASE = A.base;
-    const [r, r2] = await Promise.all([fetch(BASE + 'tiles/tiles.json'), fetch(A.v4 + 'tiles/s2/index.json')]);
+    const [r, r2, hi] = await Promise.all([fetch(BASE + 'tiles/tiles.json'), fetch(A.v4 + 'tiles/s2/index.json'), fetch(A.v4 + 'tiles/s2hi/index.json').then(x => x.ok ? x.json() : null).catch(() => null)]);
     if (!r.ok) throw new Error('tiles/tiles.json : ' + r.status);
     if (!r2.ok) throw new Error('v4/tiles/s2/index.json : ' + r2.status);
     TJ = await r.json(); M.TJ = TJ; M.S2 = await r2.json();
-    M.S2HI = await fetch(A.v4 + 'tiles/s2hi/index.json').then(x => x.ok ? x.json() : null).catch(() => null); // zoom 11, Alpes hors France et Suisse
-    for (const l in TJ.have) for (const z in TJ.have[l]) have[l][z] = new Set(TJ.have[l][z]);
+    M.S2HI = hi; // zoom 11, Alpes hors France et Suisse
     if (!window.maplibregl) throw new Error('la bibliothèque MapLibre GL JS n\'a pas pu être chargée');
-    protocols(); initPays();
+    startPool(); protocols(); initPays();
   };
 
   /* ---------- style ---------- */
@@ -373,7 +286,13 @@ window.M = (function () {
       canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' }, pixelRatio: Math.min(2, window.devicePixelRatio || 1)
     });
     v.map = map; v.mode = '3d'; v.auto = false; v.split = null; v.ready = new Promise(res => map.once('load', res));
-    if (!opts.passive) map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: M.CREDITS }), 'bottom-left');
+    if (!opts.passive) { map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: M.CREDITS }), 'bottom-left'); {
+      // crédits repliés tant qu'on ne les ouvre pas : MapLibre les déplie de lui-même quand une source finit de charger
+      const a = host.querySelector('.maplibregl-ctrl-attrib'); let voulu = false;
+      const plier = () => { if (!voulu && a.classList.contains('maplibregl-compact-show')) { a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open'); } };
+      a.addEventListener('pointerdown', () => { voulu = true; }); a.addEventListener('keydown', () => { voulu = true; });
+      new MutationObserver(plier).observe(a, { attributes: true, attributeFilter: ['class', 'open'] }); plier();
+    } }
     // style.loaded() de MapLibre est faux tant qu'une source charge (relief en ligne) : on suit l'événement load
     v.loaded = false;
     // v6 : la couche climatique démarre dès que le style est prêt (« style.load »), sans attendre « load » qui attend

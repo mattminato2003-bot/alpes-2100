@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 2026-12-22 — v6.5 : gains de la v7 repris sans changer l'interface (site/v6/)
+- Décision de l'utilisateur : l'interface de la v6 est conservée (celle de la v7 n'est pas retenue), avec des améliorations mais sans tout changer.
+- Calcul des tuiles climatiques dans des Web Workers (`js/clim.js`, `js/clim-worker.js`) et scripts chargés en parallèle. Tuiles identiques au pixel près à celles de la v6.4 (cartes de valeurs).
+- Défauts corrigés : choix Découvrir / Expert de nouveau visible (en tête du panneau Couches), graphiques qui réaffichaient d'anciennes valeurs, couleur neutre des écarts recalée sur zéro (échelle de température portée à −10 / +10 °C pour la même raison), texte de la méthode sur l'exposition, lecture qui se lançait après avoir quitté l'étape 2 du récit. Crédits de la carte repliés par défaut.
+- Téléphone (moins de 900 px) : feuille séparée `css/mobile.css`, onglets en bas, outils en rangée, panneaux en feuilles, recherche accessible.
+
 ## 2026-12-22 — v7 : nouvelle direction artistique et moteur de drapé hors du fil principal (site/v7/)
 - Demande de l'utilisateur : perfectionner le site le plus possible. Version à part : la v6 n'est pas modifiée et reste la page d'accueil du site tant que l'utilisateur n'a pas comparé.
 - Carte : territoire hivernal sombre et froid, où la seule neige visible est la donnée (roche brune → bleu → blanc) ; corail = perte ou réchauffement. La palette de la v6 reste au choix (Couches › Couleurs du relief).
