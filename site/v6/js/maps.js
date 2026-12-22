@@ -14,6 +14,7 @@
 window.M = (function () {
   const A = window.A, M = {};
   let W, H, TJ, BASE;
+  const ICI = new URL('clim-worker.js?v=6.5', document.currentScript.src); // à côté de ce fichier, quelle que soit la page qui le charge
   M.EXAG = 1.2;
   const TS = 512;
 
@@ -35,7 +36,7 @@ window.M = (function () {
   function startPool() {
     const EX = [null, ...A.DEPS.map(d => { const x = A.expoSec(d.code); return x ? A.EXPO_DIR.map(k => x.decalage_retenu[k] ?? 0) : null; })];
     for (let i = 0; i < Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)); i++) {
-      const w = new Worker('js/clim-worker.js?v=6.5'); w.postMessage({ k: 'init', base: BASE, TJ, EX });
+      const w = new Worker(ICI); w.postMessage({ k: 'init', base: BASE, TJ, EX });
       w.onmessage = e => { const m = e.data;
         if (m.k === 'octets') { M.bytes += m.n; return; }
         if (m.k === 'relief') { decoded.set(m.id, { z: m.z, x: m.x, y: m.y, H: m.H, D: m.D }); kept.add(m.id); if (kept.size > 90) for (const k of kept) if (!decoded.has(k)) { kept.delete(k); pool.forEach(o => o.postMessage({ k: 'renvoi', id: k })); } return; }
