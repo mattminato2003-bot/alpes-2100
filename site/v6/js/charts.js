@@ -8,7 +8,8 @@ window.C = (function () {
   C.mount = (el, fn) => {
     const svg = el.querySelector('svg') || el.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     const run = () => { const W = svg.clientWidth, H = svg.clientHeight; if (W > 10 && H > 10) fn(svg, W, H); };
-    if (!reg.has(el)) { const ro = new ResizeObserver(run); ro.observe(svg); reg.set(el, { ro }); }
+    // l'observateur redessine toujours le dernier état demandé (en v6.4, il rejouait le premier dessin à l'ouverture d'un panneau)
+    if (!reg.has(el)) { const o = {}; o.ro = new ResizeObserver(() => o.run()); reg.set(el, o); o.run = run; o.ro.observe(svg); }
     reg.get(el).run = run; run();
   };
   C.nice = (lo, hi, n = 5) => { const span = hi - lo || 1, st = Math.pow(10, Math.floor(Math.log10(span / n))), err = span / n / st, s = st * (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1); const a = Math.floor(lo / s) * s, b = Math.ceil(hi / s) * s, t = []; for (let v = a; v <= b + s / 2; v += s) t.push(+v.toFixed(6)); return { a, b, t }; };
@@ -32,12 +33,12 @@ window.C = (function () {
     o.series.forEach(s => { if (s.band) g += `<path d="${pathOf(alts.map((a, i) => s.band[1][i] == null ? null : [X(s.band[1][i]), Y(a)]))}L${alts.slice().reverse().map((a, j) => { const i = alts.length - 1 - j; return s.band[0][i] == null ? '' : X(s.band[0][i]).toFixed(1) + ',' + Y(a).toFixed(1); }).filter(Boolean).join('L')}Z" fill="${s.c}" opacity=".14"/>`; });
     o.series.forEach(s => g += `<path class="${o.anim && !s.dash ? 'draw' : ''}" d="${pathOf(alts.map((a, i) => s.v[i] == null ? null : [X(s.v[i]), Y(a)]))}" fill="none" stroke="${s.c}" stroke-width="${s.w || 2}" ${s.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round"/>`);
     if (o.sel != null && alts.includes(o.sel)) { const y = Y(o.sel); g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--ink)" opacity=".35"/>`; o.series.forEach(s => { const v = s.v[alts.indexOf(o.sel)]; if (v != null) g += `<circle cx="${X(v)}" cy="${y}" r="4" fill="${s.c}" stroke="var(--solid)" stroke-width="1.5"/>`; }); }
-    g += `<line id="hx" x1="${m.l}" x2="${W - m.r}" y1="-9" y2="-9" stroke="var(--mute)" pointer-events="none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+    g += `<line id="hx" x1="${m.l}" x2="${W - m.r}" y1="-9999" y2="-9999" stroke="var(--mute)" pointer-events="none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
     svg.innerHTML = g; animate(svg);
     const near = e => { const r = svg.getBoundingClientRect(), a = a0 + (H - m.b - (e.clientY - r.top)) / (H - m.t - m.b) * (a1 - a0); return alts.reduce((p, c) => Math.abs(c - a) < Math.abs(p - a) ? c : p); };
     const hit = svg.querySelector('.hit'), hx = svg.querySelector('#hx');
     hit.onmousemove = e => { const a = near(e), i = alts.indexOf(a); hx.setAttribute('y1', Y(a)); hx.setAttribute('y2', Y(a)); A.tip(e, `<b>${A.nf(a)} m</b><br>` + o.series.map(s => `<span style="color:${s.c}">■</span> ${A.esc(s.n)} : ${A.nf(s.v[i], o.d ?? 0)}${s.band ? ` <span class="m">(${A.nf(s.band[0][i], o.d ?? 0)} à ${A.nf(s.band[1][i], o.d ?? 0)})</span>` : ''}`).join('<br>') + (o.unit ? `<div class="m">${A.esc(o.unit)}</div>` : '')); };
-    hit.onmouseleave = () => { A.untip(); hx.setAttribute('y1', -9); hx.setAttribute('y2', -9); };
+    hit.onmouseleave = () => { A.untip(); hx.setAttribute('y1', -9999); hx.setAttribute('y2', -9999); };
     if (o.onPick) hit.onclick = e => o.onPick(near(e));
   });
 
@@ -56,12 +57,12 @@ window.C = (function () {
       if (s.lab && o.rlab) { const li = s.v.map((v, i) => v == null ? -1 : i).filter(i => i >= 0).pop(); if (li != null && li >= 0) g += `<text x="${W - m.r + 6}" y="${Y(s.v[li]) + 4}" style="fill:${s.c};font-weight:600">${A.esc(s.lab)}</text>`; }
     });
     if (o.mark != null) g += `<line x1="${X(o.mark)}" x2="${X(o.mark)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" opacity=".5"/>`;
-    g += `<line id="vx" y1="${m.t}" y2="${H - m.b}" x1="-9" x2="-9" stroke="var(--mute)" pointer-events="none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+    g += `<line id="vx" y1="${m.t}" y2="${H - m.b}" x1="-9999" x2="-9999" stroke="var(--mute)" pointer-events="none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
     svg.innerHTML = g; animate(svg);
     const hit = svg.querySelector('.hit'), vx = svg.querySelector('#vx');
     const near = e => { const r = svg.getBoundingClientRect(), x = xs[0] + (e.clientX - r.left - m.l) / (W - m.l - m.r) * (xs[xs.length - 1] - xs[0]); let bi = 0; xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(xs[bi] - x)) bi = i; }); return bi; };
     hit.onmousemove = e => { const i = near(e); vx.setAttribute('x1', X(xs[i])); vx.setAttribute('x2', X(xs[i])); A.tip(e, `<b>${o.xfmt ? o.xfmt(xs[i]) : xs[i]}</b><br>` + o.series.filter(s => !s.notip).map(s => `<span style="color:${s.c}">■</span> ${A.esc(s.n)} : ${A.nf(s.v[i], o.d ?? 0)}`).join('<br>') + (o.unit ? `<div class="m">${A.esc(o.unit)}</div>` : '')); };
-    hit.onmouseleave = () => { A.untip(); vx.setAttribute('x1', -9); vx.setAttribute('x2', -9); };
+    hit.onmouseleave = () => { A.untip(); vx.setAttribute('x1', -9999); vx.setAttribute('x2', -9999); };
     if (o.onPick) hit.onclick = e => o.onPick(xs[near(e)]);
   });
 
