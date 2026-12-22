@@ -43,3 +43,13 @@
 
 ## Données
 - [ ] Valeurs affichées identiques aux CSV de `data/livrables` (contrôle automatique à écrire au lot 2)
+
+## v7 par rapport à la v6 (2026-12-22)
+Comparaison automatique des deux versions dans Chromium (rendu WebGL logiciel) :
+- 105 840 valeurs lues (6 départements, 3 variables, toutes les périodes, 2 scénarios, moyenne et Q10-Q90) : 0 écart ;
+- 90 surfaces au-dessus d'un seuil et 54 moyennes spatiales : 0 écart ;
+- indices de drapé de 8 tuiles (zooms 7 à 13, avec et sans exposition) et 72 décalages d'exposition : 0 écart ;
+- 24 réponses de l'assistant : mêmes chiffres, une phrase complétée sur les rayures.
+
+Commandes vérifiées : couches, palette, seuil, statistiques, mode Expert, recherche, station, coupe, fiche PDF, lien partagé et relu, frise à la souris et au clavier, lecture, plein écran, six comparaisons, différence, réglages avancés, récit, mode soutenance, onglets.
+Non vérifié ici : le relais IA de l'assistant (adresse bloquée dans cet environnement) et la fluidité sur une vraie carte graphique.
