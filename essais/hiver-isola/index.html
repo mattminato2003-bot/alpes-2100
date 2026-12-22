@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Isola 2000 en hiver</title>
+<meta name="claude:search" content="Vue 3D plein écran d'Isola 2000 et du Mercantour enneigés, à explorer à la souris ou au doigt : relief réel, neige d'un passage satellite d'hiver, ombres de janvier, ciel et brume. Des boutons mènent à des points de vue et lancent un survol lent. Carte satellite d'hiver, survol de montagne.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--encre:#10202e;--papier:rgba(255,255,255,.94);--bleu:#0b62c4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#b9d3ea;color:var(--encre);font:500 16px/1.45 Barlow,"Segoe UI",system-ui,sans-serif}
+#carte{position:absolute;inset:0;background:linear-gradient(#5f9bdb,#e4eef6 55%,#eef2f5)}
+#voile{position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(24,72,125,.5),transparent);pointer-events:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--bleu);outline-offset:2px}
+#titre{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));margin:0;font-size:clamp(28px,4.2vw,44px);line-height:1.05;font-weight:600;color:#fff;text-shadow:0 1px 14px rgba(12,50,95,.55);pointer-events:none}
+#titre small{display:block;font-size:16px;line-height:1.35;font-weight:500;margin-top:6px}
+#barre{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end;justify-content:center;padding:0 16px;pointer-events:none}
+#barre>*{pointer-events:auto}
+#vues{display:flex;overflow-x:auto;background:var(--papier);border-radius:14px;padding:4px;scrollbar-width:none;box-shadow:0 4px 20px rgba(10,30,55,.25)}
+#vues button{flex:none;padding:0 14px;border-radius:10px;white-space:nowrap}
+#vues button[aria-pressed=true]{background:var(--encre);color:#fff}
+#outils{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+#outils button,#info summary{background:var(--papier);border-radius:12px;padding:0 14px;box-shadow:0 2px 12px rgba(10,30,55,.22)}
+#outils button[aria-pressed=true]{background:var(--encre);color:#fff}
+#info{position:relative}
+#info summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center}
+#info summary::-webkit-details-marker{display:none}
+#info div{position:absolute;right:0;top:52px;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 260px);overflow:auto;background:var(--papier);border-radius:14px;padding:14px 16px;box-shadow:0 6px 28px rgba(10,30,55,.3);font-size:15px}
+#info p{margin:0 0 10px}#info p:last-child{margin:0}
+#attente{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--papier);padding:12px 18px;border-radius:12px;text-align:center}
+#attente i{display:block;height:4px;border-radius:2px;background:#cdd9e4;margin-top:8px;overflow:hidden}
+#attente b{display:block;height:100%;width:4%;background:var(--bleu);transition:width .3s}
+.sommet{color:#fff;font-size:14px;line-height:1.15;font-weight:600;text-align:center;text-shadow:0 0 5px rgba(8,25,45,.95),0 0 2px rgba(8,25,45,.95);pointer-events:none}
+.sommet::after{content:"";display:block;width:2px;height:16px;background:#fff;margin:3px auto 0;box-shadow:0 0 4px rgba(8,25,45,.7)}
+.sommet span{display:block;font-weight:500;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:640px){#barre{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div id="carte" aria-label="Vue 3D d'Isola 2000 en hiver"></div>
+<div id="voile"></div>
+<h1 id="titre">Isola 2000 en hiver<small>Neige du 26 janvier 2021</small></h1>
+<div id="outils">
+  <details id="info"><summary>Sources</summary><div>
+    <p><strong>Observé.</strong> La neige, les couleurs et les zones à l'ombre viennent du passage du satellite Sentinel-2 du 26 janvier 2021, à 10 m. L'horizon à l'ouest est complété par le passage du 24 janvier.</p>
+    <p><strong>Reconstruit.</strong> Sous 10 m, le détail (arbres, rochers, bord des ombres) est calculé avec le relief et les photos aériennes d'été, sous le même soleil que le satellite. Il est plausible, pas photographié en hiver.</p>
+    <p><strong>Crédits.</strong> Contient des données Copernicus Sentinel modifiées (2021). BD ORTHO et SPOT © IGN, Airbus. Relief © Mapterhorn et ses sources. Moteur MapLibre.</p>
+  </div></details>
+  <button id="noms" aria-pressed="true">Sommets</button>
+  <button id="survol" aria-pressed="false">Survol</button>
+</div>
+<div id="barre"><div id="vues" role="group" aria-label="Points de vue"></div></div>
+<div id="attente" role="status"><span>Chargement du relief</span><i><b></b></i></div>
+<script type="module" src="js/hiver.js"></script>
+</body>
+</html>
